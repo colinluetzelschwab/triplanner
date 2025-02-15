@@ -1,4 +1,6 @@
-import WeeklySchedule from "@/components/WeeklySchedule"
+"use client"
+
+import { WeeklySchedule } from "@/components/calendar/WeeklySchedule"
 
 export default function PlannerPage() {
   return (

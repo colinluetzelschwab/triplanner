@@ -19,4 +19,80 @@ export interface ThresholdHistory {
     cycling: number
   }
   timestamp: string
+}
+
+export interface Intensity {
+  type: 'pace' | 'hr';
+  value: string;
+  stressLevel?: 'Low' | 'Moderate' | 'High' | 'Very High';
+}
+
+export interface Recovery {
+  duration: string;
+  intensity: Intensity;
+}
+
+export interface Interval {
+  id: string;
+  duration: string;
+  intensity: Intensity;
+  repeats?: {
+    count: number;
+    recovery: Recovery;
+  };
+}
+
+export interface Block {
+  id: string;
+  type: 'warmup' | 'mainset' | 'cooldown';
+  intervals: Interval[];
+  description?: string;
+}
+
+export interface Workout {
+  id: string;
+  title: string;
+  type: Sport;
+  date: string;
+  blocks: Block[];
+}
+
+export interface ZoneDefinition {
+  name: string;
+  range: {
+    pace?: string;
+    power?: string;
+    hr?: string;
+  };
+}
+
+export interface SportZones {
+  [key: string]: ZoneDefinition;
+}
+
+export const ZONES: Record<Sport, SportZones> = {
+  swim: {
+    'z1': { name: 'Easy', range: { pace: '2:30-2:15' } },
+    'z2': { name: 'Endurance', range: { pace: '2:15-2:00' } },
+    'z3': { name: 'Tempo', range: { pace: '2:00-1:45' } },
+    'z4': { name: 'Threshold', range: { pace: '1:45-1:35' } },
+    'z5': { name: 'VO2 Max', range: { pace: '1:35-1:25' } },
+    'z6': { name: 'Sprint', range: { pace: '1:25-1:15' } },
+  },
+  bike: {
+    'z1': { name: 'Recovery', range: { power: '0-55%', hr: '0-68%' } },
+    'z2': { name: 'Endurance', range: { power: '56-75%', hr: '69-83%' } },
+    'z3': { name: 'Tempo', range: { power: '76-90%', hr: '84-94%' } },
+    'z4': { name: 'Threshold', range: { power: '91-105%', hr: '95-105%' } },
+    'z5': { name: 'VO2 Max', range: { power: '106-120%', hr: '106-max' } },
+    'z6': { name: 'Anaerobic', range: { power: '121%+', hr: 'max' } },
+  },
+  run: {
+    'z1': { name: 'Recovery', range: { pace: '7:00-6:30', hr: '0-70%' } },
+    'z2': { name: 'Endurance', range: { pace: '6:30-6:00', hr: '71-80%' } },
+    'z3': { name: 'Tempo', range: { pace: '6:00-5:30', hr: '81-90%' } },
+    'z4': { name: 'Threshold', range: { pace: '5:30-5:00', hr: '91-100%' } },
+    'z5': { name: 'VO2 Max', range: { pace: '5:00-4:30', hr: '101-max' } },
+    'z6': { name: 'Sprint', range: { pace: '4:30-4:00', hr: 'max' } },
+  }
 } 

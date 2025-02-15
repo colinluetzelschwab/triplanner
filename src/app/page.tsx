@@ -1,5 +1,5 @@
 import Sidebar from "../components/Sidebar"
-import DashboardContent from "../components/DashboardContent"
+import DashboardContent from "../components/dashboard/DashboardContent"
 
 export default function Home() {
   return (

@@ -1,5 +1,5 @@
-import { Button } from "./ui/button"
-import RecentActivities from "./RecentActivities"
+import { Button } from "../ui/button"
+import RecentActivities from "../dashboard/RecentActivities"
 import { ArrowRight, Plus, RefreshCw } from "lucide-react"
 
 export default function DashboardContent() {

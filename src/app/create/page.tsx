@@ -1,4 +1,4 @@
-import WorkoutCreator from "@/components/WorkoutCreator"
+import WorkoutCreator from "@/components/workouts/WorkoutCreator"
 
 export default function CreatePage() {
   return (

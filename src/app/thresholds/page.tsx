@@ -1,4 +1,4 @@
-import ThresholdCalculator from "@/components/ThresholdCalculator"
+import ThresholdCalculator from "@/components/thresholds/ThresholdCalculator"
 
 export default function ThresholdsPage() {
   return (

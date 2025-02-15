@@ -11,25 +11,6 @@ interface WorkoutDB extends DBSchema {
   }
 }
 
-export interface Workout {
-  id: string
-  title: string
-  type: 'swim' | 'bike' | 'run'
-  date: string
-  intervals: {
-    id: string
-    type: 'warmup' | 'work' | 'rest' | 'cooldown'
-    repeats?: number
-    metrics: {
-      time?: string
-      distance?: string
-      pace?: string
-      power?: string
-    }
-  }[]
-  description?: string
-}
-
 export interface WorkoutInterval {
   duration: string
   intensity: string

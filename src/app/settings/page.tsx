@@ -1,5 +1,5 @@
-import ThresholdSettings from "@/components/ThresholdSettings"
-import GarminSync from "@/components/GarminSync"
+import ThresholdSettings from "@/components/thresholds/ThresholdSettings"
+import GarminSync from "@/components/garmin/GarminSync"
 
 export default function SettingsPage() {
   return (
