@@ -1,6 +1,8 @@
+"use client"
+
 import { Inter } from "next/font/google"
 import "./globals.css"
-import Sidebar from "@/components/Sidebar"
+import Sidebar from "../components/Sidebar"
 import type React from "react" // Import React
 import { Toaster } from 'sonner'
 import { initDB } from '@/lib/db'
@@ -18,7 +20,9 @@ export default function RootLayout({
       <body className={inter.className}>
         <div className="min-h-screen bg-zinc-950">
           <Sidebar />
-          {children}
+          <main className="pl-64">
+            {children}
+          </main>
         </div>
         <Toaster />
       </body>

@@ -2,43 +2,61 @@
 
 import { useState, useEffect } from "react"
 import { PlayIcon as Run, Bike, FishIcon as Swimming } from "lucide-react"
+import Papa from 'papaparse'
+import { formatDistanceToNow } from 'date-fns'
 
-export default function RecentActivities() {
-  const [activities, setActivities] = useState([])
+interface Activity {
+  'Activity Type': string
+  'Date': string
+  'Title': string
+  'Distance': string
+  'Time': string
+  'Average HR': string
+  'Max HR': string
+  'Avg Speed': string
+  'Max Speed': string
+  'Total Ascent': string
+  'Total Descent': string
+  'Moving Time': string
+  'Elapsed Time': string
+  'Calories': string
+}
+
+interface RecentActivitiesProps {
+  onActivityClick?: (activity: any) => void
+}
+
+export function RecentActivities({ onActivityClick }: RecentActivitiesProps) {
+  const [activities, setActivities] = useState<Activity[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchActivities()
+    loadActivities()
   }, [])
 
-  const fetchActivities = async () => {
+  const loadActivities = async () => {
     try {
-      const response = await fetch(
-        "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Activities-7-TMaQinF6ly2FBXyBsDKARAgJ7y94Tx.csv",
-      )
+      const response = await fetch('/data/activities.csv')
+      if (!response.ok) {
+        throw new Error(`Failed to fetch activities: ${response.status}`)
+      }
+      
       const csvText = await response.text()
-      const parsedActivities = parseCSV(csvText)
-      setActivities(parsedActivities)
+      const { data } = Papa.parse<Activity>(csvText, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.trim(),
+      })
+
+      setActivities(data)
       setLoading(false)
     } catch (error) {
-      console.error("Error fetching activities:", error)
+      console.error("Error loading activities:", error)
       setLoading(false)
     }
   }
 
-  const parseCSV = (csvText) => {
-    const lines = csvText.split("\n")
-    const headers = lines[0].split(",")
-    return lines.slice(1).map((line) => {
-      const values = line.split(",")
-      return headers.reduce((obj, header, index) => {
-        obj[header.trim()] = values[index]
-        return obj
-      }, {})
-    })
-  }
-
-  const getActivityIcon = (type) => {
+  const getActivityIcon = (type: string) => {
     switch (type?.toLowerCase()) {
       case "running":
         return <Run className="h-4 w-4 text-red-400" />
@@ -47,9 +65,19 @@ export default function RecentActivities() {
       case "virtual cycling":
         return <Bike className="h-4 w-4 text-green-400" />
       case "swimming":
+      case "pool swimming":
+      case "open water swimming":
         return <Swimming className="h-4 w-4 text-blue-400" />
       default:
         return null
+    }
+  }
+
+  const formatDate = (dateString: string) => {
+    try {
+      return formatDistanceToNow(new Date(dateString), { addSuffix: true })
+    } catch (error) {
+      return dateString
     }
   }
 
@@ -75,19 +103,23 @@ export default function RecentActivities() {
           </tr>
         </thead>
         <tbody>
-          {activities.slice(0, 5).map((activity, index) => (
-            <tr key={index} className="border-b border-zinc-800/50 hover:bg-zinc-800/20 transition-colors">
+          {activities.slice(0, 5).map((activity: Activity, index) => (
+            <tr 
+              key={index} 
+              className="border-b border-zinc-800/50 hover:bg-zinc-800/20 transition-colors cursor-pointer" 
+              onClick={() => onActivityClick?.(activity)}
+            >
               <td className="py-4 pl-6">
                 <div className="flex items-center">
                   {getActivityIcon(activity["Activity Type"])}
                   <span className="ml-2 text-zinc-300">{activity["Activity Type"]}</span>
                 </div>
               </td>
-              <td className="py-4 text-zinc-300">{activity["Date"]?.split(" ")[0]}</td>
+              <td className="py-4 text-zinc-300">{formatDate(activity["Date"])}</td>
               <td className="py-4 text-zinc-300">{activity["Title"]}</td>
               <td className="py-4 text-zinc-300">{activity["Distance"]} km</td>
               <td className="py-4 text-zinc-300">{activity["Time"]}</td>
-              <td className="py-4 pr-6 text-zinc-300">{activity["Avg HR"]}</td>
+              <td className="py-4 pr-6 text-zinc-300">{activity["Average HR"]}</td>
             </tr>
           ))}
         </tbody>

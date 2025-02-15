@@ -1,13 +1,13 @@
-import ThresholdCalculator from "@/components/thresholds/ThresholdCalculator"
+"use client"
+
+import ThresholdsView from "@/components/thresholds/ThresholdsView"
 
 export default function ThresholdsPage() {
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="pl-64">
-        <main className="p-8 lg:p-10">
-          <ThresholdCalculator />
-        </main>
+    <main className="p-8 lg:p-10">
+      <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 rounded-xl border border-zinc-800/50 shadow-xl shadow-black/10">
+        <ThresholdsView />
       </div>
-    </div>
+    </main>
   )
 } 

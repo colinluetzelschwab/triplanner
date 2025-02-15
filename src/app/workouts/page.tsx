@@ -1,14 +1,25 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { WorkoutList } from "@/components/workouts/WorkoutList"
+import WorkoutList from "../../components/workouts/WorkoutList"
 import { getWorkouts, saveWorkout, deleteWorkout } from "@/lib/db"
 import { toast } from "sonner"
 import { v4 as uuidv4 } from 'uuid'
 import { Workout } from "@/lib/types"
+import { WorkoutFormDialog } from "@/components/workouts/WorkoutFormDialog"
+import { WorkoutDetailsDialog } from "@/components/workouts/WorkoutDetailsDialog"
 
 export default function WorkoutsPage() {
   const [workouts, setWorkouts] = useState<Workout[]>([])
+  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null)
+  const [formDialog, setFormDialog] = useState<{
+    mode: 'create' | 'edit' | 'duplicate'
+    workout?: Workout | null
+    open: boolean
+  }>({
+    mode: 'create',
+    open: false
+  })
 
   useEffect(() => {
     loadWorkouts()
@@ -22,19 +33,15 @@ export default function WorkoutsPage() {
   }
 
   const handleDuplicate = async (workout: Workout) => {
-    try {
-      const duplicatedWorkout = {
+    setFormDialog({
+      mode: 'duplicate',
+      workout: {
         ...workout,
         id: uuidv4(),
         title: `${workout.title} (Copy)`,
-      }
-      await saveWorkout(duplicatedWorkout)
-      await loadWorkouts()
-      toast.success("Workout duplicated successfully!")
-    } catch (error) {
-      console.error('Error duplicating workout:', error)
-      toast.error("Failed to duplicate workout")
-    }
+      },
+      open: true
+    })
   }
 
   const handleDelete = async (id: string) => {
@@ -48,17 +55,36 @@ export default function WorkoutsPage() {
     }
   }
 
+  const handleWorkoutSaved = async () => {
+    await loadWorkouts()
+    setFormDialog(prev => ({ ...prev, open: false }))
+  }
+
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="pl-64">
-        <main className="p-8 lg:p-10">
-          <WorkoutList
-            workouts={workouts}
-            onCreate={loadWorkouts}
-            onDelete={handleDelete}
-          />
-        </main>
-      </div>
-    </div>
+    <main className="p-8 lg:p-10">
+      <WorkoutList
+        workouts={workouts}
+        onDelete={handleDelete}
+        onEdit={(workout) => setFormDialog({ mode: 'edit', workout, open: true })}
+        onDuplicate={handleDuplicate}
+        onWorkoutClick={setSelectedWorkout}
+        onCreate={() => setFormDialog({ mode: 'create', workout: null, open: true })}
+      />
+
+      <WorkoutFormDialog
+        mode={formDialog.mode}
+        workout={formDialog.workout}
+        open={formDialog.open}
+        onOpenChange={(open) => setFormDialog(prev => ({ ...prev, open }))}
+        onSave={handleWorkoutSaved}
+      />
+
+      <WorkoutDetailsDialog
+        workout={selectedWorkout}
+        open={!!selectedWorkout}
+        onOpenChange={(open) => !open && setSelectedWorkout(null)}
+        onEdit={(workout) => setFormDialog({ mode: 'edit', workout, open: true })}
+      />
+    </main>
   )
 } 

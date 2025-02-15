@@ -1,4 +1,4 @@
-import RecentActivities from "@/components/RecentActivities"
+import RecentActivities from "@/components/dashboard/RecentActivities"
 
 export default function ActivitiesPage() {
   return (

@@ -8,10 +8,8 @@ import { Plus, Trash2, ArrowDown, ArrowUp } from "lucide-react"
 import { v4 as uuidv4 } from 'uuid'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
 import { toast } from "sonner"
-import { format, parseISO } from "date-fns"
 import { saveWorkout } from "@/lib/db"
 import { Sport, Interval, Block, Workout, ZONES } from "@/lib/types"
-import { Calendar } from "../ui/calendar"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 
@@ -21,6 +19,31 @@ interface WorkoutFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: () => void
+}
+
+interface SwimInterval extends Interval {
+  unit: 'time' | 'distance'
+  distance?: number
+}
+
+interface RepeatConfig {
+  count: number
+  interval: {
+    duration: string
+    distance?: number
+    intensity: {
+      type: 'zone' | 'pace' | 'power'
+      value: string
+    }
+  }
+  recovery: {
+    duration: string
+    skipLast: boolean
+    intensity: {
+      type: 'zone'
+      value: string
+    }
+  }
 }
 
 export function WorkoutFormDialog({
@@ -33,7 +56,6 @@ export function WorkoutFormDialog({
   const [title, setTitle] = useState("")
   const [type, setType] = useState<Sport>("bike")
   const [blocks, setBlocks] = useState<Block[]>([])
-  const [date, setDate] = useState<Date>()
 
   useEffect(() => {
     if (workout && open) {
@@ -43,9 +65,6 @@ export function WorkoutFormDialog({
         ...block,
         id: mode === 'edit' ? block.id : uuidv4()
       })))
-      if (workout.date) {
-        setDate(parseISO(workout.date))
-      }
     } else if (!open) {
       setTitle("")
       setType("bike")
@@ -64,8 +83,7 @@ export function WorkoutFormDialog({
         id: mode === 'edit' ? workout!.id : uuidv4(),
         title,
         type,
-        blocks,
-        date: date ? format(date, 'yyyy-MM-dd') : undefined
+        blocks
       })
       onSave()
       onOpenChange(false)
@@ -76,47 +94,122 @@ export function WorkoutFormDialog({
   }
 
   const addBlock = (type: 'warmup' | 'mainset' | 'cooldown') => {
-    setBlocks([
-      ...blocks,
-      {
+    const newBlock = {
+      id: uuidv4(),
+      type,
+      intervals: [{
         id: uuidv4(),
-        type,
-        intervals: []
-      }
-    ])
+        duration: type === 'warmup' ? '00:10' : '00:05', // 10min warmup, 5min cooldown
+        intensity: { type: 'zone', value: 'z1' },
+        unit: type === 'mainset' && workout?.type === 'swim' ? 'distance' : 'time',
+        distance: type === 'mainset' && workout?.type === 'swim' ? 100 : undefined
+      }]
+    }
+    setBlocks([...blocks, newBlock])
   }
 
   const addInterval = (blockId: string, withRepeat: boolean) => {
     const newBlocks = blocks.map(block => {
       if (block.id === blockId) {
+        const isMainSet = block.type === 'mainset'
+        const defaultInterval: Interval = {
+          id: uuidv4(),
+          duration: block.type === 'warmup' ? '00:10' : '00:05',
+          intensity: getDefaultIntensity(type, block.type),
+        }
+
+        if (withRepeat) {
+          defaultInterval.repeats = {
+            count: 6,
+            recovery: {
+              duration: '00:01:00',
+              skipLast: true,
+              intensity: {
+                type: 'zone',
+                value: 'z1'
+              }
+            }
+          }
+        }
+
+        if (type === 'swim' && isMainSet) {
+          defaultInterval.unit = 'distance'
+          defaultInterval.distance = 100
+        }
+
         return {
           ...block,
-          intervals: [
-            ...block.intervals,
-            {
-              id: uuidv4(),
-              duration: '0:00',
-              intensity: {
-                type: type === 'swim' ? 'pace' : 'zone',
-                value: type === 'swim' ? '2:00' : 'z2'
-              },
-              repeats: withRepeat ? {
-                count: 2,
-                recovery: {
-                  duration: '0:00',
-                  intensity: {
-                    type: type === 'swim' ? 'pace' : 'zone',
-                    value: type === 'swim' ? '2:30' : 'z1'
-                  }
-                }
-              } : undefined
-            }
-          ]
+          intervals: [...block.intervals, defaultInterval]
         }
       }
       return block
     })
     setBlocks(newBlocks)
+  }
+
+  const getDefaultIntensity = (sport: Sport, blockType: string) => {
+    switch (sport) {
+      case 'swim':
+        return {
+          type: 'pace',
+          value: blockType === 'mainset' ? '2:00' : '2:15'
+        }
+      case 'bike':
+        return {
+          type: 'power',
+          value: blockType === 'mainset' ? 'z3' : 'z2'
+        }
+      case 'run':
+        return {
+          type: 'pace',
+          value: blockType === 'mainset' ? '5:00' : '6:00'
+        }
+    }
+  }
+
+  const getDefaultRepeats = (sport: Sport): RepeatConfig => {
+    switch (sport) {
+      case 'swim':
+        return {
+          count: 4,
+          interval: {
+            duration: '00:02',
+            distance: 100,
+            intensity: { type: 'pace', value: '1:45' }
+          },
+          recovery: {
+            duration: '00:20',
+            skipLast: true,
+            intensity: { type: 'zone', value: 'z1' }
+          }
+        }
+      case 'bike':
+        return {
+          count: 6,
+          interval: {
+            duration: '00:03',
+            intensity: { type: 'power', value: 'z4' }
+          },
+          recovery: {
+            duration: '00:02',
+            skipLast: true,
+            intensity: { type: 'zone', value: 'z1' }
+          }
+        }
+      case 'run':
+        return {
+          count: 8,
+          interval: {
+            duration: '00:03',
+            intensity: { type: 'pace', value: '4:30' }
+          },
+          recovery: {
+            duration: '00:01',
+            skipLast: true,
+            intensity: { type: 'zone', value: 'z2' }
+          }
+        }
+    }
   }
 
   const updateInterval = (blockId: string, intervalId: string, updates: Partial<Interval>) => {
@@ -154,200 +247,347 @@ export function WorkoutFormDialog({
     setBlocks(newBlocks)
   }
 
+  const moveInterval = (blockId: string, fromIndex: number, toIndex: number) => {
+    const newBlocks = blocks.map(block => {
+      if (block.id === blockId) {
+        const intervals = [...block.intervals]
+        const [movedInterval] = intervals.splice(fromIndex, 1)
+        intervals.splice(toIndex, 0, movedInterval)
+        return { ...block, intervals }
+      }
+      return block
+    })
+    setBlocks(newBlocks)
+  }
+
+  const moveBlock = (blockId: string, direction: 'up' | 'down') => {
+    const currentIndex = blocks.findIndex(block => block.id === blockId)
+    if (currentIndex === -1) return
+    
+    const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
+    if (newIndex < 0 || newIndex >= blocks.length) return
+    
+    const newBlocks = [...blocks]
+    const [movedBlock] = newBlocks.splice(currentIndex, 1)
+    newBlocks.splice(newIndex, 0, movedBlock)
+    setBlocks(newBlocks)
+  }
+
+  const SwimDistanceInput = ({ value, onChange }: { 
+    value: number, 
+    onChange: (value: number) => void 
+  }) => (
+    <Select value={value.toString()} onValueChange={(v) => onChange(parseInt(v))}>
+      <SelectTrigger className="w-[100px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {[50, 100, 200, 300, 400].map(d => (
+          <SelectItem key={d} value={d.toString()}>{d}m</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+
+  const BlockTypeButtons = ({ onAdd }: { onAdd: (type: 'warmup' | 'mainset' | 'cooldown') => void }) => (
+    <div className="flex gap-2 mb-4">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onAdd('warmup')}
+        className="w-full"
+      >
+        Add Warm Up
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onAdd('mainset')}
+        className="w-full"
+      >
+        Add Main Set
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onAdd('cooldown')}
+        className="w-full"
+      >
+        Add Cool Down
+      </Button>
+    </div>
+  )
+
+  const RepeatConfig = ({ 
+    interval,
+    blockId,
+    intervalId,
+    onUpdate,
+    onDelete
+  }: {
+    interval: Interval
+    blockId: string
+    intervalId: string
+    onUpdate: (updates: Partial<Interval>) => void
+    onDelete: () => void
+  }) => {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-start">
+          <div className="text-sm font-medium">Repeat Interval</div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onDelete}
+            className="h-8 w-8 text-zinc-400 hover:text-red-400"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-sm text-zinc-400">Effort Duration</div>
+            <Input
+              type="time"
+              step="1"
+              value={interval.duration}
+              onChange={(e) => onUpdate({
+                duration: e.target.value
+              })}
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm text-zinc-400">Effort Zone</div>
+            <Select
+              value={interval.intensity.value}
+              onValueChange={(value) => onUpdate({
+                intensity: { ...interval.intensity, value }
+              })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(ZONES[type]).map(([zone, definition]) => (
+                  <SelectItem key={zone} value={zone}>
+                    <div className="flex flex-col">
+                      <div>{definition.name} ({zone.toUpperCase()})</div>
+                      <div className="text-xs text-zinc-400">
+                        {type === 'swim' && `Pace: ${definition.range.pace}`}
+                        {type === 'bike' && `Power: ${definition.range.power} | HR: ${definition.range.hr}`}
+                        {type === 'run' && `Pace: ${definition.range.pace} | HR: ${definition.range.hr}`}
+                      </div>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-sm text-zinc-400">Recovery Duration</div>
+            <Input
+              type="time"
+              step="1"
+              value={interval.repeats?.recovery.duration}
+              onChange={(e) => onUpdate({
+                repeats: {
+                  ...interval.repeats,
+                  recovery: {
+                    ...interval.repeats!.recovery,
+                    duration: e.target.value
+                  }
+                }
+              })}
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm text-zinc-400">Recovery Zone</div>
+            <Select
+              value={interval.repeats?.recovery.intensity.value}
+              onValueChange={(value) => onUpdate({
+                repeats: {
+                  ...interval.repeats,
+                  recovery: {
+                    ...interval.repeats!.recovery,
+                    intensity: { ...interval.repeats!.recovery.intensity, value }
+                  }
+                }
+              })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="z1">Zone 1</SelectItem>
+                <SelectItem value="z2">Zone 2</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-sm text-zinc-400">Repetitions</div>
+          <Input
+            type="number"
+            min={2}
+            max={20}
+            value={interval.repeats?.count || 2}
+            onChange={(e) => onUpdate({
+              repeats: {
+                ...interval.repeats,
+                count: parseInt(e.target.value)
+              }
+            })}
+            className="w-[100px]"
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh]">
+      <DialogContent className="max-h-[90vh] sm:max-w-[800px]">
         <DialogHeader>
-          <DialogTitle>{mode === 'create' ? 'Create' : mode === 'edit' ? 'Edit' : 'Duplicate'} Workout</DialogTitle>
+          <DialogTitle>
+            {mode === 'create' ? 'Create Workout' :
+             mode === 'edit' ? 'Edit Workout' :
+             'Duplicate Workout'}
+          </DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-[2fr_1fr] gap-6">
+        <div className="space-y-6 mt-6 overflow-y-auto pr-2" style={{ maxHeight: 'calc(90vh - 200px)' }}>
           <div className="space-y-4">
-            <div className="space-y-4">
-              <Input
-                placeholder="Workout Title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              <Select value={type} onValueChange={(value: Sport) => setType(value)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bike">Bike</SelectItem>
-                  <SelectItem value="run">Run</SelectItem>
-                  <SelectItem value="swim">Swim</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Input
+              placeholder="Workout Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            
+            <Select
+              value={type}
+              onValueChange={(value: Sport) => setType(value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="swim">Swim</SelectItem>
+                <SelectItem value="bike">Bike</SelectItem>
+                <SelectItem value="run">Run</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="space-y-4 max-h-[600px] overflow-y-auto pr-4">
-              {blocks.map((block, blockIndex) => (
-                <div
-                  key={block.id}
-                  className="space-y-4 bg-zinc-900/50 rounded-lg p-4"
-                >
+          <div className="space-y-4 max-h-[600px] overflow-y-auto pr-4">
+            <BlockTypeButtons onAdd={addBlock} />
+            
+            <div className="space-y-6 mt-6">
+              {blocks.map((block, index) => (
+                <div key={block.id} className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="font-medium text-zinc-200">
-                      {block.type.charAt(0).toUpperCase() + block.type.slice(1)}
+                    <div className="flex items-center gap-4">
+                      <div className="font-medium text-zinc-200 capitalize">
+                        {block.type}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => moveBlock(block.id, 'up')}
+                          disabled={index === 0}
+                          className="h-8 w-8"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => moveBlock(block.id, 'down')}
+                          disabled={index === blocks.length - 1}
+                          className="h-8 w-8"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeBlock(block.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeBlock(block.id)}
+                      className="h-8 w-8"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
 
                   <div className="space-y-2">
                     {block.intervals.map((interval, intervalIndex) => (
-                      <div
-                        key={interval.id}
-                        className="bg-zinc-900/50 rounded p-4 space-y-4"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="font-medium text-zinc-300">
-                            Interval {intervalIndex + 1}
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeInterval(block.id, interval.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <Input
-                            value={interval.duration}
-                            onChange={(e) =>
-                              updateInterval(block.id, interval.id, {
-                                duration: e.target.value,
-                              })
-                            }
-                            placeholder="Duration (mm:ss)"
+                      <div key={interval.id}>
+                        {interval.repeats ? (
+                          <RepeatConfig
+                            interval={interval}
+                            blockId={block.id}
+                            intervalId={interval.id}
+                            onUpdate={(updates) => updateInterval(block.id, interval.id, updates)}
+                            onDelete={() => removeInterval(block.id, interval.id)}
                           />
-                          <Select
-                            value={interval.intensity.value}
-                            onValueChange={(value) =>
-                              updateInterval(block.id, interval.id, {
-                                intensity: {
-                                  ...interval.intensity,
-                                  value,
-                                },
-                              })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select Zone" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(ZONES[type]).map(([zone, definition]) => (
-                                <SelectItem key={zone} value={zone}>
-                                  <div className="flex flex-col">
-                                    <div>{definition.name} ({zone.toUpperCase()})</div>
-                                    <div className="text-xs text-zinc-400">
-                                      {type === 'swim' && `Pace: ${definition.range.pace}`}
-                                      {type === 'bike' && `Power: ${definition.range.power} | HR: ${definition.range.hr}`}
-                                      {type === 'run' && `Pace: ${definition.range.pace} | HR: ${definition.range.hr}`}
-                                    </div>
-                                  </div>
-                                </SelectItem>
-                              ))}
-                              {type !== 'swim' && (
-                                <SelectItem value="recovery">
-                                  <div className="flex flex-col">
-                                    <div>Recovery</div>
-                                    <div className="text-xs text-zinc-400">Active Recovery</div>
-                                  </div>
-                                </SelectItem>
-                              )}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        ) : (
+                          <div className="grid grid-cols-[auto_1fr_auto] gap-4 items-center">
+                            {type === 'swim' && block.type === 'mainset' ? (
+                              <SwimDistanceInput
+                                value={interval.distance || 100}
+                                onChange={(distance) => updateInterval(block.id, interval.id, { distance })}
+                              />
+                            ) : (
+                              <Input
+                                type="time"
+                                step="1"
+                                value={interval.duration}
+                                onChange={(e) => updateInterval(block.id, interval.id, {
+                                  duration: e.target.value
+                                })}
+                                className="w-[100px]"
+                              />
+                            )}
 
-                        {interval.repeats && (
-                          <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                              <Input
-                                value={interval.repeats.count}
-                                onChange={(e) =>
-                                  updateInterval(block.id, interval.id, {
-                                    repeats: {
-                                      ...interval.repeats,
-                                      count: parseInt(e.target.value) || 2,
-                                    },
-                                  })
-                                }
-                                type="number"
-                                min={2}
-                                placeholder="Repeat Count"
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                              <Input
-                                value={interval.repeats.recovery.duration}
-                                onChange={(e) =>
-                                  updateInterval(block.id, interval.id, {
-                                    repeats: {
-                                      ...interval.repeats,
-                                      recovery: {
-                                        ...interval.repeats.recovery,
-                                        duration: e.target.value,
-                                      },
-                                    },
-                                  })
-                                }
-                                placeholder="Recovery Duration"
-                              />
-                              <Select
-                                value={interval.repeats.recovery.intensity.value}
-                                onValueChange={(value) =>
-                                  updateInterval(block.id, interval.id, {
-                                    repeats: {
-                                      ...interval.repeats,
-                                      recovery: {
-                                        ...interval.repeats.recovery,
-                                        intensity: {
-                                          ...interval.repeats.recovery.intensity,
-                                          value,
-                                        },
-                                      },
-                                    },
-                                  })
-                                }
-                              >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select Recovery Zone" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {Object.entries(ZONES[type])
-                                    .filter(([zone]) => ['z1', 'z2'].includes(zone))
-                                    .map(([zone, definition]) => (
-                                      <SelectItem key={zone} value={zone}>
-                                        <div className="flex flex-col">
-                                          <div>{definition.name} ({zone.toUpperCase()})</div>
-                                          <div className="text-xs text-zinc-400">
-                                            {type === 'swim' && `Pace: ${definition.range.pace}`}
-                                            {type === 'bike' && `Power: ${definition.range.power} | HR: ${definition.range.hr}`}
-                                            {type === 'run' && `Pace: ${definition.range.pace} | HR: ${definition.range.hr}`}
-                                          </div>
-                                        </div>
-                                      </SelectItem>
-                                    ))}
-                                  <SelectItem value="recovery">
+                            <Select
+                              value={interval.intensity.value}
+                              onValueChange={(value) => updateInterval(block.id, interval.id, {
+                                intensity: { ...interval.intensity, value }
+                              })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.entries(ZONES[type]).map(([zone, definition]) => (
+                                  <SelectItem key={zone} value={zone}>
                                     <div className="flex flex-col">
-                                      <div>Recovery</div>
-                                      <div className="text-xs text-zinc-400">Active Recovery</div>
+                                      <div>{definition.name} ({zone.toUpperCase()})</div>
+                                      <div className="text-xs text-zinc-400">
+                                        {type === 'swim' && `Pace: ${definition.range.pace}`}
+                                        {type === 'bike' && `Power: ${definition.range.power} | HR: ${definition.range.hr}`}
+                                        {type === 'run' && `Pace: ${definition.range.pace} | HR: ${definition.range.hr}`}
+                                      </div>
                                     </div>
                                   </SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeInterval(block.id, interval.id)}
+                              className="h-8 w-8"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -358,70 +598,23 @@ export function WorkoutFormDialog({
                         variant="outline"
                         size="sm"
                         onClick={() => addInterval(block.id, false)}
+                        className="w-full"
                       >
-                        <Plus className="h-4 w-4 mr-2" />
                         Add Interval
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => addInterval(block.id, true)}
+                        className="w-full"
                       >
-                        <Plus className="h-4 w-4 mr-2" />
                         Add Repeat
                       </Button>
                     </div>
                   </div>
                 </div>
               ))}
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => addBlock('mainset')}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Main Set
-              </Button>
             </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="font-medium text-zinc-200">Schedule (Optional)</div>
-            <Calendar
-              selected={date}
-              onSelect={setDate}
-              mode="single"
-              className="rounded-md border border-zinc-800 bg-zinc-950"
-              classNames={{
-                months: "relative flex flex-col sm:flex-row gap-4",
-                month: "w-full",
-                caption: "relative mx-10 mb-1 flex h-9 items-center justify-center",
-                caption_label: "text-sm font-medium",
-                nav: "absolute top-0 flex w-full justify-between",
-                nav_button_previous: cn(
-                  buttonVariants({ variant: "ghost" }),
-                  "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"
-                ),
-                nav_button_next: cn(
-                  buttonVariants({ variant: "ghost" }),
-                  "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"
-                ),
-                table: "w-full border-collapse space-y-1",
-                head_row: "flex",
-                head_cell: "text-zinc-400 w-9 font-normal text-[0.8rem]",
-                row: "flex w-full mt-2",
-                cell: "text-center text-sm relative p-0 [&:has([aria-selected])]:bg-zinc-800 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md",
-                day: "h-9 w-9 p-0 font-normal",
-                day_range_end: "day-range-end",
-                day_selected: "bg-white text-zinc-900 hover:bg-white hover:text-zinc-900 focus:bg-white focus:text-zinc-900 rounded-lg",
-                day_today: "bg-zinc-800 text-white",
-                day_outside: "text-zinc-400 opacity-50",
-                day_disabled: "text-zinc-400 opacity-50",
-                day_hidden: "invisible",
-                day_range_middle: "day-range-middle",
-                day_range_start: "day-range-start",
-              }}
-            />
           </div>
         </div>
 

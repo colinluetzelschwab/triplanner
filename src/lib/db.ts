@@ -1,4 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb'
+import { Workout, ThresholdHistory, Activity } from './types'
 
 interface WorkoutDB extends DBSchema {
   workouts: {
@@ -8,6 +9,10 @@ interface WorkoutDB extends DBSchema {
   activities: {
     key: string
     value: Activity
+  }
+  thresholds: {
+    key: string
+    value: ThresholdHistory
   }
 }
 
@@ -19,12 +24,13 @@ export interface WorkoutInterval {
 
 export interface Activity {
   id: string
-  type: string
-  date: string
   title: string
-  distance: number
-  duration: string
+  type: 'running' | 'cycling' | 'swimming'
+  date: string
+  distance?: number
+  duration?: number
   avgHR?: number
+  // Add other fields you have in your CSV
 }
 
 export interface ThresholdHistory {
@@ -166,4 +172,25 @@ export async function getAllWorkouts() {
     console.error('Error getting all workouts:', error)
     return []
   }
+}
+
+export async function saveActivities(activities: Activity[]) {
+  const db = await openDB<WorkoutDB>('workout-db', 1, {
+    upgrade(db) {
+      if (!db.objectStoreNames.contains('activities')) {
+        db.createObjectStore('activities', { keyPath: 'id' })
+      }
+    },
+  })
+
+  const tx = db.transaction('activities', 'readwrite')
+  await Promise.all([
+    ...activities.map(activity => tx.store.put(activity)),
+    tx.done,
+  ])
+}
+
+export async function getAllActivities(): Promise<Activity[]> {
+  const db = await openDB<WorkoutDB>('workout-db', 1)
+  return db.getAll('activities')
 } 

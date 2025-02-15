@@ -1,11 +1,12 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { Block } from "./types"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export const getTotalDuration = (blocks: Block[]) => {
+export const getTotalDuration = (blocks: Block[]): number => {
   let totalMinutes = 0
   blocks?.forEach(block => {
     block.intervals.forEach(interval => {
@@ -23,7 +24,12 @@ export const getTotalDuration = (blocks: Block[]) => {
     })
   })
   
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`
+  return totalMinutes
+}
+
+export const formatDuration = (minutes: number): string => {
+  if (!minutes) return ''
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`
 }

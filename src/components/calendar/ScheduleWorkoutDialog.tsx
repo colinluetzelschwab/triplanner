@@ -16,6 +16,10 @@ import { cn } from "@/lib/utils"
 import { getWorkouts, getWorkoutsByDate } from "@/lib/db"
 import { Calendar } from "@/components/ui/calendar"
 import { Workout } from "@/lib/types"
+import { Waves, Bike, PlayCircle } from "lucide-react"
+import { WorkoutIntensityGraph } from "@/components/workouts/WorkoutIntensityGraph"
+import { WorkoutCard } from "@/components/workouts/WorkoutCard"
+import { getTotalDuration } from "@/lib/utils"
 
 interface ScheduleWorkoutDialogProps {
   onSchedule: (workout: Workout, date: Date) => void
@@ -48,20 +52,28 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
     loadScheduledWorkouts()
   }, [selectedDate])
 
-  const handleSchedule = async () => {
-    if (!selectedDate || !selectedWorkout) return
-    const workout = workouts.find(w => w.id === selectedWorkout)
-    if (workout) {
-      onSchedule(workout, selectedDate)
-      setOpen(false)
+  const handleSchedule = async (workout: Workout) => {
+    if (!selectedDate) {
+      toast.error("Please select a date first")
+      return
     }
+    
+    onSchedule(workout, selectedDate)
+    setOpen(false)
   }
+
+  // First, organize workouts by sport type
+  const workoutsByType = workouts.reduce((acc, workout) => {
+    acc[workout.type] = acc[workout.type] || []
+    acc[workout.type].push(workout)
+    return acc
+  }, {} as Record<string, Workout[]>)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button className="gap-2">
+          <Plus className="h-4 w-4" />
           Schedule Workout
         </Button>
       </DialogTrigger>
@@ -101,52 +113,72 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
                 <div className="text-sm text-zinc-400">
                   Already scheduled for {format(selectedDate!, 'MMM d, yyyy')}:
                 </div>
-                {scheduledWorkouts.map((workout) => (
-                  <div
-                    key={workout.id}
-                    className={cn(
-                      "p-2 rounded-lg text-sm",
-                      workout.type === 'swim' ? 'bg-blue-500/20 text-blue-400' :
-                      workout.type === 'bike' ? 'bg-green-500/20 text-green-400' :
-                      'bg-red-500/20 text-red-400'
-                    )}
-                  >
-                    {workout.title}
-                  </div>
-                ))}
+                <div className="space-y-2">
+                  {scheduledWorkouts.map((workout) => (
+                    <WorkoutCard
+                      key={workout.id}
+                      workout={workout}
+                      compact
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
           <div>
             <div className="font-medium text-zinc-200 mb-3">Select Workout</div>
-            <div className="space-y-2 max-h-[400px] overflow-y-auto">
-              {workouts.map((workout) => (
-                <div
-                  key={workout.id}
-                  onClick={() => setSelectedWorkout(workout.id)}
-                  className={cn(
-                    "p-4 rounded-lg cursor-pointer transition-colors",
-                    "border",
-                    workout.type === 'swim' ? 'hover:bg-blue-500/10 border-blue-500/20' :
-                    workout.type === 'bike' ? 'hover:bg-green-500/10 border-green-500/20' :
-                    'hover:bg-red-500/10 border-red-500/20',
-                    selectedWorkout === workout.id && (
-                      workout.type === 'swim' ? 'bg-blue-500/20' :
-                      workout.type === 'bike' ? 'bg-green-500/20' :
-                      'bg-red-500/20'
-                    )
-                  )}
-                >
-                  <div className="font-medium text-zinc-200">{workout.title}</div>
-                  <div className="flex justify-between text-sm text-zinc-400">
-                    <span className="capitalize">{workout.type}</span>
-                    {workout.blocks && (
-                      <span>{formatDuration(getTotalDuration(workout.blocks))}</span>
-                    )}
-                  </div>
+            <div className="grid grid-cols-3 gap-4">
+              {/* Swim Workouts */}
+              <div>
+                <div className="text-sm text-blue-400 mb-2 flex items-center gap-2">
+                  <Waves className="h-4 w-4" />
+                  <span>Swim</span>
                 </div>
-              ))}
+                <div className="space-y-2">
+                  {workoutsByType['swim']?.map((workout) => (
+                    <WorkoutCard
+                      key={workout.id}
+                      workout={workout}
+                      onClick={() => handleSchedule(workout)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Bike Workouts */}
+              <div>
+                <div className="text-sm text-green-400 mb-2 flex items-center gap-2">
+                  <Bike className="h-4 w-4" />
+                  <span>Bike</span>
+                </div>
+                <div className="space-y-2">
+                  {workoutsByType['bike']?.map((workout) => (
+                    <WorkoutCard
+                      key={workout.id}
+                      workout={workout}
+                      onClick={() => handleSchedule(workout)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Run Workouts */}
+              <div>
+                <div className="text-sm text-red-400 mb-2 flex items-center gap-2">
+                  <PlayCircle className="h-4 w-4" />
+                  <span>Run</span>
+                </div>
+                <div className="space-y-2">
+                  {workoutsByType['run']?.map((workout) => (
+                    <WorkoutCard
+                      key={workout.id}
+                      workout={workout}
+                      onClick={() => handleSchedule(workout)}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -157,7 +189,7 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
               Cancel
             </Button>
             <Button 
-              onClick={handleSchedule}
+              onClick={() => handleSchedule(workouts[0])}
               disabled={!selectedDate || !selectedWorkout}
             >
               Schedule
@@ -169,18 +201,11 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
   )
 }
 
-// Helper function for duration formatting
 const formatDuration = (duration: string) => {
-  if (!duration) return null
+  if (!duration) return '0min'
   const [hours, minutes] = duration.split(':').map(Number)
   if (hours > 0) {
-    return `${hours}h${minutes > 0 ? minutes : ''}`
+    return `${hours}h${minutes > 0 ? ` ${minutes}min` : ''}`
   }
   return `${minutes}min`
-}
-
-// Helper function to get total duration
-const getTotalDuration = (blocks: any[]): string => {
-  // Implementation of getTotalDuration function
-  return "00:00" // Placeholder return, actual implementation needed
 } 

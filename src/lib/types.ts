@@ -35,7 +35,11 @@ export interface Recovery {
 export interface Interval {
   id: string;
   duration: string;
-  intensity: Intensity;
+  intensity: {
+    type: 'hr' | 'power' | 'pace'
+    value: string
+    range?: string
+  };
   repeats?: {
     count: number;
     recovery: Recovery;
@@ -52,9 +56,10 @@ export interface Block {
 export interface Workout {
   id: string;
   title: string;
-  type: Sport;
-  date: string;
-  blocks: Block[];
+  type: 'swim' | 'bike' | 'run';
+  date?: string;
+  blocks?: Block[];
+  duration?: string;
 }
 
 export interface ZoneDefinition {
@@ -95,4 +100,21 @@ export const ZONES: Record<Sport, SportZones> = {
     'z5': { name: 'VO2 Max', range: { pace: '5:00-4:30', hr: '101-max' } },
     'z6': { name: 'Sprint', range: { pace: '4:30-4:00', hr: 'max' } },
   }
+}
+
+export type ZoneType = 'hr' | 'power' | 'pace'
+
+export interface Zones {
+  zone1: string
+  zone2: string
+  zone3: string
+  zone4: string
+  zone5: string
+  zone6: string
+}
+
+export interface ThresholdZones {
+  hr: Zones
+  power?: Zones
+  pace?: Zones
 } 
