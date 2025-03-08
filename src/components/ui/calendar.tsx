@@ -77,6 +77,7 @@ function Calendar({
       className={cn("w-fit", className)}
       classNames={mergedClassNames}
       components={mergedComponents}
+      weekStartsOn={1}
       {...props}
     />
   );

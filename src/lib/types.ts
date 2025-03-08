@@ -48,9 +48,22 @@ export interface Interval {
 
 export interface Block {
   id: string;
-  type: 'warmup' | 'mainset' | 'cooldown';
+  type: string;
   intervals: Interval[];
-  description?: string;
+  repeats?: BlockRepeat;
+}
+
+export interface BlockRepeat {
+  count: number;
+  recovery: {
+    unit: 'time' | 'distance';
+    duration?: string;
+    distance?: number;
+    intensity: {
+      type: 'zone';
+      value: string;
+    };
+  };
 }
 
 export interface Workout {
@@ -117,4 +130,21 @@ export interface ThresholdZones {
   hr: Zones
   power?: Zones
   pace?: Zones
+}
+
+interface SwimInterval extends Interval {
+  unit: 'time' | 'distance'
+  distance?: number
+  repeats?: {
+    count: number
+    recovery: {
+      duration: number // in seconds
+    }
+  }
+}
+
+interface SwimWorkout extends Workout {
+  poolLength: 25 | 50
+  type: 'swim'
+  blocks: Block<SwimInterval>[]
 } 

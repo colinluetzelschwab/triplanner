@@ -1,20 +1,12 @@
 "use client"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
-import { Bike, Waves, PlayCircle, Pencil, CalendarDays } from "lucide-react"
+import { Bike, Waves, PlayCircle, Pencil, CalendarDays, Clock, Target, Zap } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Workout, Block, Interval } from "@/lib/types"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../ui/tooltip"
 import { Button } from "../ui/button"
-import { Calendar } from "../ui/calendar"
-import { useState, useEffect } from "react"
-import { format } from "date-fns"
-import { getWorkoutsByDate } from "@/lib/db"
+import { Card } from "../ui/card"
+import { useState } from "react"
 
 interface WorkoutDetailsDialogProps {
   workout: Workout | null
@@ -31,347 +23,389 @@ export function WorkoutDetailsDialog({
   onEdit,
   onReschedule
 }: WorkoutDetailsDialogProps) {
-  const [showReschedule, setShowReschedule] = useState(false)
-  const [newDate, setNewDate] = useState<Date>()
-  const [scheduledWorkouts, setScheduledWorkouts] = useState<Workout[]>([])
-
-  const loadScheduledWorkouts = async (date: Date) => {
-    const workouts = await getWorkoutsByDate(format(date, 'yyyy-MM-dd'))
-    setScheduledWorkouts(workouts || [])
-  }
-
-  useEffect(() => {
-    if (newDate) {
-      loadScheduledWorkouts(newDate)
-    }
-  }, [newDate])
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(null)
 
   if (!workout || !workout.blocks) return null
 
   const getWorkoutIcon = (type: string) => {
     switch (type) {
-      case "swim":
-        return <Waves className="h-5 w-5 text-blue-400" />
-      case "bike":
-        return <Bike className="h-5 w-5 text-green-400" />
-      case "run":
-        return <PlayCircle className="h-5 w-5 text-red-400" />
-      default:
-        return null
+      case "swim": return <Waves className="h-5 w-5 text-blue-400" />
+      case "bike": return <Bike className="h-5 w-5 text-green-400" />
+      case "run": return <PlayCircle className="h-5 w-5 text-red-400" />
+      default: return null
     }
-  }
-
-  const formatDuration = (duration: string) => {
-    if (!duration) return null
-    const [hours, minutes] = duration.split(':').map(Number)
-    if (hours > 0) {
-      return `${hours}h${minutes > 0 ? ` ${minutes}min` : ''}`
-    }
-    return `${minutes}min`
   }
 
   const getTotalDuration = (blocks: Block[]) => {
-    if (!blocks?.length) return '0:00'
-    
-    let totalMinutes = 0
-    blocks.forEach(block => {
-      if (!block?.intervals) return
-      
-      block.intervals.forEach(interval => {
-        if (!interval?.duration) return
-        
-        const [hours, minutes] = interval.duration.split(':').map(Number)
-        totalMinutes += (hours * 60) + minutes
-        
-        if (interval.repeats) {
-          const recoveryTime = interval.repeats.recovery.duration.split(':').map(Number)
-          const recoveryMinutes = (recoveryTime[0] * 60) + recoveryTime[1]
-          totalMinutes += (recoveryMinutes * (interval.repeats.count - 1))
-        }
-      })
-    })
-    
-    const hours = Math.floor(totalMinutes / 60)
-    const minutes = totalMinutes % 60
-    return `${hours > 0 ? `${hours}:` : ''}${minutes.toString().padStart(2, '0')}`
-  }
-
-  const getIntensityColor = (zone: string) => {
-    switch (zone.toLowerCase()) {
-      case 'z1':
-        return 'bg-teal-400'
-      case 'z2':
-        return 'bg-cyan-400'
-      case 'z3':
-        return 'bg-blue-500'
-      case 'z4':
-        return 'bg-purple-500'
-      case 'z5':
-        return 'bg-pink-500'
-      case 'z6':
-        return 'bg-red-500'
-      case 'recovery':
-        return 'bg-teal-400/50'
-      default:
-        return 'bg-zinc-500'
-    }
-  }
-
-  const getIntervalHeight = (zone: string) => {
-    switch (zone.toLowerCase()) {
-      case 'z1':
-        return 'h-16'
-      case 'z2':
-        return 'h-24'
-      case 'z3':
-        return 'h-32'
-      case 'z4':
-        return 'h-40'
-      case 'z5':
-        return 'h-48'
-      case 'z6':
-        return 'h-56'
-      case 'recovery':
-        return 'h-16'
-      default:
-        return 'h-16'
-    }
-  }
-
-  const getTotalWorkoutMinutes = (blocks: Block[]) => {
     let total = 0
     blocks.forEach(block => {
       block.intervals.forEach(interval => {
-        const [hours, minutes] = interval.duration.split(':').map(Number)
-        const intervalMinutes = (hours * 60) + minutes
-        
+        if (!interval.duration) return
+        const [mins, secs] = interval.duration.split(':').map(Number)
+        const duration = (mins * 60) + secs
         if (interval.repeats) {
-          const recoveryTime = interval.repeats.recovery.duration.split(':').map(Number)
-          const recoveryMinutes = (recoveryTime[0] * 60) + recoveryTime[1]
-          total += (intervalMinutes * interval.repeats.count) + 
-                  (recoveryMinutes * (interval.repeats.count - 1))
+          total += duration * interval.repeats.count
+          const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
+            ? interval.repeats.recovery.duration 
+            : parseInt(interval.repeats.recovery.duration)
+          total += recoverySeconds * (interval.repeats.count - 1)
         } else {
-          total += intervalMinutes
+          total += duration
         }
       })
     })
-    return total
+    const minutes = Math.floor(total / 60)
+    const seconds = total % 60
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`
   }
 
-  const getIntervalWidth = (duration: string, totalMinutes: number) => {
-    const [hours, minutes] = duration.split(':').map(Number)
-    const intervalMinutes = (hours * 60) + minutes
-    return `${(intervalMinutes / totalMinutes) * 100}%`
-  }
-
-  const getWorkoutSummary = (blocks: Block[]) => {
-    return blocks.map(block => {
-      const summary = block.intervals.map(interval => {
-        let intervalSummary = ''
-        if (interval.repeats) {
-          intervalSummary = `${interval.repeats.count}x ${formatDuration(interval.duration)}@${interval.intensity.value} (${formatDuration(interval.repeats.recovery.duration)} rest)`
-        } else {
-          intervalSummary = `${formatDuration(interval.duration)}@${interval.intensity.value}`
+  const getBlockSummary = (block: Block) => {
+    const summary: string[] = []
+    block.intervals.forEach(interval => {
+      if (interval.repeats) {
+        summary.push(`${interval.repeats.count}× ${interval.duration}@${interval.intensity.value.toUpperCase()}`)
+        if (interval.repeats.recovery.duration) {
+          summary.push(`(${interval.repeats.recovery.duration}s rest)`)
         }
-        return intervalSummary
-      }).join(', ')
-      return `${block.type === 'warmup' ? 'Warm-up' : block.type === 'cooldown' ? 'Cool-down' : 'Main Set'}: ${summary}`
-    }).join(', ')
-  }
-
-  const getAllIntervals = (blocks: Block[]) => {
-    const intervals: { interval: Interval; blockType: string }[] = []
-    blocks.forEach(block => {
-      block.intervals.forEach(interval => {
-        intervals.push({ interval, blockType: block.type })
-        if (interval.repeats) {
-          // Add recovery intervals
-          for (let i = 0; i < interval.repeats.count - 1; i++) {
-            intervals.push({
-              interval: {
-                ...interval.repeats.recovery,
-                id: `${interval.id}-recovery-${i}`
-              },
-              blockType: 'recovery'
-            })
-            intervals.push({ interval, blockType: block.type })
-          }
-        }
-      })
+      } else {
+        summary.push(`${interval.duration}@${interval.intensity.value.toUpperCase()}`)
+      }
     })
-    return intervals
-  }
-
-  const handleReschedule = () => {
-    if (workout && newDate && onReschedule) {
-      onReschedule(workout, newDate)
-      setShowReschedule(false)
-      onOpenChange(false)
-    }
-  }
-
-  const formatTotalDuration = (blocks: Block[]) => {
-    let totalMinutes = 0
-    blocks.forEach(block => {
-      block.intervals.forEach(interval => {
-        const [hours, minutes] = interval.duration.split(':').map(Number)
-        const intervalMinutes = (hours * 60) + minutes
-        
-        if (interval.repeats) {
-          const recoveryTime = interval.repeats.recovery.duration.split(':').map(Number)
-          const recoveryMinutes = (recoveryTime[0] * 60) + recoveryTime[1]
-          totalMinutes += (intervalMinutes * interval.repeats.count) + 
-                  (recoveryMinutes * (interval.repeats.count - 1))
-        } else {
-          totalMinutes += intervalMinutes
-        }
-      })
-    })
-    
-    const hours = Math.floor(totalMinutes / 60)
-    const minutes = totalMinutes % 60
-    
-    if (hours === 0) {
-      return `${minutes}min`
-    }
-    return `${hours}h${minutes > 0 ? ` ${minutes}min` : ''}`
+    return summary.join(', ')
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[900px]">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {getWorkoutIcon(workout.type)}
-              <DialogTitle className="text-xl">{workout.title}</DialogTitle>
-            </div>
-            <div className="flex items-center gap-2">
-              {onReschedule && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowReschedule(true)}
-                >
-                  <CalendarDays className="h-4 w-4" />
-                </Button>
-              )}
-              {onEdit && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    onEdit(workout)
-                    onOpenChange(false)
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          </div>
-          <div className="text-sm text-zinc-400">
-            Total Duration: {formatTotalDuration(workout.blocks)}
-          </div>
-          <div className="text-sm text-zinc-300 mt-2">
-            {getWorkoutSummary(workout.blocks)}
-          </div>
+      <DialogContent className="max-h-[90vh] max-w-[95vw] w-full overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="space-y-2">
+          <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
+            {getWorkoutIcon(workout.type)}
+            <span>{workout.title}</span>
+          </DialogTitle>
         </DialogHeader>
 
-        {showReschedule ? (
-          <div className="space-y-6">
-            <div className="grid grid-cols-[400px_1fr] gap-6">
-              <div className="space-y-4">
-                <div className="font-medium text-zinc-200">Select New Date</div>
-                <Calendar
-                  selected={newDate}
-                  onSelect={(date) => date && setNewDate(date)}
-                  mode="single"
-                  disabled={{ before: new Date() }}
-                  className="rounded-md border border-zinc-800 bg-zinc-950"
-                />
+        {/* Quick Stats */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          <Card className="p-3 sm:p-4">
+            <div className="flex items-center gap-1 sm:gap-2 text-zinc-400 mb-1">
+              <Clock className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="text-xs sm:text-sm">Duration</span>
+            </div>
+            <div className="text-sm sm:text-lg font-medium">{getTotalDuration(workout.blocks)}</div>
+          </Card>
+          <Card className="p-3 sm:p-4">
+            <div className="flex items-center gap-1 sm:gap-2 text-zinc-400 mb-1">
+              <Target className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="text-xs sm:text-sm">Focus</span>
+            </div>
+            <div className="text-sm sm:text-lg font-medium capitalize">{workout.focus || "General"}</div>
+          </Card>
+          <Card className="p-3 sm:p-4">
+            <div className="flex items-center gap-1 sm:gap-2 text-zinc-400 mb-1">
+              <Zap className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="text-xs sm:text-sm">Intensity</span>
+            </div>
+            <div className="text-sm sm:text-lg font-medium">{workout.intensity || "Mixed"}</div>
+          </Card>
+        </div>
+
+        {/* Zone Graph */}
+        <div className="mt-4 sm:mt-6">
+          <Card className="p-4 sm:p-6">
+            <div className="h-32 sm:h-48 relative flex">
+              {/* Zone Labels */}
+              <div className="w-8 sm:w-12 flex flex-col justify-between text-xs text-zinc-400 py-2">
+                {['Z6', 'Z5', 'Z4', 'Z3', 'Z2', 'Z1'].map((zone) => (
+                  <span key={zone}>{zone}</span>
+                ))}
               </div>
 
-              <div className="space-y-4">
-                {scheduledWorkouts.length > 0 && newDate && (
-                  <>
-                    <div className="font-medium text-zinc-200">
-                      Scheduled workouts for {format(newDate, 'MMM d, yyyy')}
-                    </div>
-                    <div className="space-y-2">
-                      {scheduledWorkouts.map((w) => (
-                        <div
-                          key={w.id}
-                          className={cn(
-                            "p-2 rounded-lg text-sm",
-                            w.type === 'swim' ? 'bg-blue-500/20 text-blue-400' :
-                            w.type === 'bike' ? 'bg-green-500/20 text-green-400' :
-                            'bg-red-500/20 text-red-400'
-                          )}
-                        >
-                          {w.title}
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+              {/* Graph Area */}
+              <div className="flex-1 relative">
+                {/* Grid Lines */}
+                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                  {[...Array(6)].map((_, i) => (
+                    <div key={i} className="border-t border-zinc-800" />
+                  ))}
+                </div>
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowReschedule(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleReschedule} disabled={!newDate}>
-                Reschedule
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-6">
-            <div className="relative h-64 bg-zinc-900/50 rounded-lg p-4">
-              <div className="absolute bottom-4 left-0 right-0 h-[1px] bg-zinc-700" />
-              <div className="relative h-full flex items-end gap-[2px]">
-                {getAllIntervals(workout.blocks).map((item, index) => {
-                  const totalMinutes = getTotalWorkoutMinutes(workout.blocks)
-                  const width = getIntervalWidth(item.interval.duration, totalMinutes)
-                  
-                  return (
-                    <TooltipProvider key={index}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div 
-                            style={{ width: `calc(${width} - 2px)` }}
-                            className={cn(
-                              "rounded-t transition-all",
-                              item.blockType === 'recovery'
-                                ? getIntensityColor('recovery')
-                                : getIntensityColor(item.interval.intensity.value),
-                              item.blockType === 'recovery'
-                                ? getIntervalHeight('recovery')
-                                : getIntervalHeight(item.interval.intensity.value)
-                            )}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <div className="text-sm space-y-1">
-                            <div>{item.blockType.charAt(0).toUpperCase() + item.blockType.slice(1)}</div>
-                            <div>Duration: {formatDuration(item.interval.duration)}</div>
-                            <div>Zone: {item.interval.intensity.value.toUpperCase()}</div>
-                            {item.interval.intensity.type === 'pace' && (
-                              <div>Target Pace: {item.interval.intensity.value}</div>
-                            )}
+                {/* Intervals */}
+                <div className="absolute inset-0 flex items-end">
+                  {getAllIntervals(workout.blocks).map((item, index) => (
+                    <div
+                      key={index}
+                      style={{ width: item.width }}
+                      className="group h-full flex items-end"
+                    >
+                      <div
+                        className={cn(
+                          "w-full transition-colors",
+                          getIntensityColor(item.interval.intensity.value),
+                          getZoneHeight(item.interval.intensity.value),
+                          "hover:brightness-110"
+                        )}
+                      >
+                        {/* Tooltip */}
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-zinc-800 text-xs rounded px-2 py-1 whitespace-nowrap z-10">
+                          <div className="font-medium">
+                            {item.interval.duration}
+                            {item.interval.distance && ` - ${item.interval.distance}m`}
                           </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  )
-                })}
+                          <div className="text-zinc-400">
+                            Zone {item.interval.intensity.value.toUpperCase()}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          </Card>
+        </div>
+
+        {/* Workout Structure */}
+        <div className="mt-4 sm:mt-6 space-y-3 sm:space-y-4">
+          {workout.blocks.map((block, index) => (
+            <Card 
+              key={block.id} 
+              className={cn(
+                "p-3 sm:p-4 transition-colors cursor-pointer hover:bg-zinc-800/50",
+                selectedBlock === block.id && "bg-zinc-800/50"
+              )}
+              onClick={() => setSelectedBlock(selectedBlock === block.id ? null : block.id)}
+            >
+              <div className="flex items-center justify-between mb-1 sm:mb-2">
+                <h3 className="text-base sm:text-lg font-medium capitalize">{block.type}</h3>
+                <span className="text-xs sm:text-sm text-zinc-400">
+                  {index + 1}/{workout.blocks.length}
+                </span>
+              </div>
+              
+              <p className="text-xs sm:text-sm text-zinc-300">{getBlockSummary(block)}</p>
+
+              {selectedBlock === block.id && (
+                <div className="mt-4 space-y-2">
+                  {block.intervals.map((interval, i) => (
+                    <div 
+                      key={i}
+                      className={cn(
+                        "p-3 rounded-lg",
+                        getIntensityBgColor(interval.intensity.value)
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          {interval.repeats ? (
+                            <span className="font-medium">
+                              {interval.repeats.count}× {interval.duration}
+                            </span>
+                          ) : (
+                            <span className="font-medium">{interval.duration}</span>
+                          )}
+                          <span className="ml-2 text-sm">
+                            @{interval.intensity.value.toUpperCase()}
+                          </span>
+                        </div>
+                        {interval.distance && (
+                          <div className="text-sm">{interval.distance}m</div>
+                        )}
+                      </div>
+                      {interval.repeats?.recovery && (
+                        <div className="text-sm mt-1 text-zinc-300">
+                          Recovery: {interval.repeats.recovery.duration}s 
+                          @{interval.repeats.recovery.intensity.value.toUpperCase()}
+                        </div>
+                      )}
+                      {interval.notes && (
+                        <div className="text-sm mt-1 text-zinc-300">
+                          Note: {interval.notes}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
   )
+}
+
+const getIntensityBgColor = (intensity: string) => {
+  switch (intensity.toLowerCase()) {
+    case 'z1': return 'bg-teal-400/10'
+    case 'z2': return 'bg-cyan-400/10'
+    case 'z3': return 'bg-blue-500/10'
+    case 'z4': return 'bg-purple-500/10'
+    case 'z5': return 'bg-pink-500/10'
+    case 'z6': return 'bg-red-500/10'
+    default: return 'bg-zinc-500/10'
+  }
+}
+
+const getAllIntervals = (blocks: Block[]) => {
+  const intervals: { interval: Interval; width: string }[] = []
+  let totalSeconds = 0
+
+  // Helper function to estimate duration from distance and intensity
+  const getDurationFromDistance = (distance: number, intensity: string): number => {
+    // Get pace per 100m based on intensity zone
+    const pacePerHundred = getPaceForZone(intensity)
+    // Calculate duration in seconds (pace is in minutes, convert to seconds)
+    return (distance / 100) * pacePerHundred * 60
+  }
+
+  // Helper function to get pace based on zone (minutes per 100m)
+  const getPaceForZone = (zone: string): number => {
+    switch (zone.toLowerCase()) {
+      case 'z1': return 2.5  // 2:30 per 100m
+      case 'z2': return 2.25 // 2:15 per 100m
+      case 'z3': return 2.0  // 2:00 per 100m
+      case 'z4': return 1.75 // 1:45 per 100m
+      case 'z5': return 1.5  // 1:30 per 100m
+      case 'z6': return 1.25 // 1:15 per 100m
+      default: return 2.0    // Default to 2:00 per 100m
+    }
+  }
+
+  // First pass: calculate total duration in seconds
+  blocks.forEach(block => {
+    const blockRepeats = block.repeats?.count || 1
+
+    for (let blockRepeat = 0; blockRepeat < blockRepeats; blockRepeat++) {
+      block.intervals.forEach(interval => {
+        let durationInSeconds = 0;
+        
+        // Handle distance-based intervals (swim)
+        if ('unit' in interval && interval.unit === 'distance' && interval.distance) {
+          durationInSeconds = getDurationFromDistance(interval.distance, interval.intensity.value);
+        } 
+        // Handle time-based intervals
+        else if (interval.duration) {
+          // Convert MM:SS to seconds
+          const [mins, secs] = interval.duration.split(':').map(Number)
+          durationInSeconds = (mins * 60) + secs
+        } else {
+          return; // Skip intervals with no duration or distance
+        }
+
+        if (interval.repeats) {
+          // For each repeat
+          for (let i = 0; i < interval.repeats.count; i++) {
+            // Add main interval duration
+            totalSeconds += durationInSeconds
+            
+            // Add recovery duration (except after last repeat)
+            if (i < interval.repeats.count - 1) {
+              const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
+                ? interval.repeats.recovery.duration 
+                : parseInt(interval.repeats.recovery.duration)
+              totalSeconds += recoverySeconds
+            }
+          }
+        } else {
+          totalSeconds += durationInSeconds
+        }
+      })
+    }
+  })
+
+  // Second pass: create intervals with correct widths
+  blocks.forEach(block => {
+    const blockRepeats = block.repeats?.count || 1
+
+    for (let blockRepeat = 0; blockRepeat < blockRepeats; blockRepeat++) {
+      block.intervals.forEach(interval => {
+        let durationInSeconds = 0;
+        let formattedDuration = interval.duration || '';
+        
+        // Handle distance-based intervals (swim)
+        if ('unit' in interval && interval.unit === 'distance' && interval.distance) {
+          durationInSeconds = getDurationFromDistance(interval.distance, interval.intensity.value);
+          // Format duration as MM:SS for display
+          const mins = Math.floor(durationInSeconds / 60);
+          const secs = Math.floor(durationInSeconds % 60);
+          formattedDuration = `${mins}:${secs.toString().padStart(2, '0')}`;
+        } 
+        // Handle time-based intervals
+        else if (interval.duration) {
+          const [mins, secs] = interval.duration.split(':').map(Number)
+          durationInSeconds = (mins * 60) + secs
+          formattedDuration = interval.duration;
+        } else {
+          return; // Skip intervals with no duration or distance
+        }
+
+        if (interval.repeats) {
+          // For each repeat
+          for (let i = 0; i < interval.repeats.count; i++) {
+            // Main interval
+            intervals.push({
+              interval: {
+                ...interval,
+                duration: formattedDuration,
+                intensity: interval.intensity
+              },
+              width: `${(durationInSeconds / totalSeconds) * 100}%`
+            })
+
+            // Add recovery interval (except after last repeat)
+            if (i < interval.repeats.count - 1) {
+              const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
+                ? interval.repeats.recovery.duration 
+                : parseInt(interval.repeats.recovery.duration)
+              intervals.push({
+                interval: {
+                  duration: `${Math.floor(recoverySeconds / 60)}:${(recoverySeconds % 60).toString().padStart(2, '0')}`,
+                  intensity: interval.repeats.recovery.intensity
+                },
+                width: `${(recoverySeconds / totalSeconds) * 100}%`
+              })
+            }
+          }
+        } else {
+          // Single interval
+          intervals.push({
+            interval: {
+              ...interval,
+              duration: formattedDuration,
+              intensity: interval.intensity
+            },
+            width: `${(durationInSeconds / totalSeconds) * 100}%`
+          })
+        }
+      })
+    }
+  })
+
+  return intervals
+}
+
+const getZoneHeight = (zone: string) => {
+  switch (zone.toLowerCase()) {
+    case 'z1': return 'h-[16.66%]'
+    case 'z2': return 'h-[33.33%]'
+    case 'z3': return 'h-[50%]'
+    case 'z4': return 'h-[66.66%]'
+    case 'z5': return 'h-[83.33%]'
+    case 'z6': return 'h-full'
+    case 'recovery': return 'h-[16.66%]'
+    default: return 'h-[16.66%]'
+  }
+}
+
+const getIntensityColor = (zone: string) => {
+  switch (zone.toLowerCase()) {
+    case 'z1': return 'bg-teal-400'
+    case 'z2': return 'bg-cyan-400'
+    case 'z3': return 'bg-blue-500'
+    case 'z4': return 'bg-purple-500'
+    case 'z5': return 'bg-pink-500'
+    case 'z6': return 'bg-red-500'
+    case 'recovery': return 'bg-teal-400/50'
+    default: return 'bg-zinc-500'
+  }
 } 

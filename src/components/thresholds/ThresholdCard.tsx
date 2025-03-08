@@ -26,11 +26,11 @@ export function ThresholdCard({
   isVO2Max = false
 }: ThresholdCardProps) {
   const getVO2MaxColor = (value: number) => {
-    if (value >= 60) return "#a855f7" // Purple
-    if (value >= 52) return "#3b82f6" // Blue
-    if (value >= 45) return "#22c55e" // Green
-    if (value >= 37) return "#eab308" // Yellow
-    return "#ef4444" // Red
+    if (value >= 60) return "#ec4899" // Pink-500
+    if (value >= 52) return "#f472b6" // Pink-400 
+    if (value >= 45) return "#f9a8d4" // Pink-300
+    if (value >= 37) return "#fbcfe8" // Pink-200
+    return "#fce7f3" // Pink-100
   }
 
   const getVO2MaxLabel = (value: number) => {

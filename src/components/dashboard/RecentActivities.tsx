@@ -90,34 +90,41 @@ export function RecentActivities({ onActivityClick }: RecentActivitiesProps) {
   }
 
   return (
-    <div className="overflow-x-auto -mx-6">
-      <table className="w-full">
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px]">
         <thead>
-          <tr className="text-left border-b border-zinc-800">
-            <th className="pb-3 pl-6 text-zinc-400 font-medium">Type</th>
-            <th className="pb-3 text-zinc-400 font-medium">Date</th>
-            <th className="pb-3 text-zinc-400 font-medium">Title</th>
-            <th className="pb-3 text-zinc-400 font-medium">Distance</th>
-            <th className="pb-3 text-zinc-400 font-medium">Time</th>
-            <th className="pb-3 pr-6 text-zinc-400 font-medium">Avg HR</th>
+          <tr className="border-b border-zinc-800">
+            <th className="text-left py-3 pl-6 text-zinc-400 font-medium">Activity</th>
+            <th className="text-left py-3 text-zinc-400 font-medium">Date</th>
+            <th className="text-left py-3 text-zinc-400 font-medium">Distance</th>
+            <th className="text-left py-3 text-zinc-400 font-medium">Time</th>
+            <th className="text-left py-3 pr-6 text-zinc-400 font-medium">Avg HR</th>
           </tr>
         </thead>
         <tbody>
-          {activities.slice(0, 5).map((activity: Activity, index) => (
-            <tr 
-              key={index} 
-              className="border-b border-zinc-800/50 hover:bg-zinc-800/20 transition-colors cursor-pointer" 
+          {activities.map((activity, index) => (
+            <tr
+              key={index}
+              className="border-b border-zinc-800/50 hover:bg-zinc-800/30 cursor-pointer transition-colors"
               onClick={() => onActivityClick?.(activity)}
             >
               <td className="py-4 pl-6">
-                <div className="flex items-center">
+                <div className="flex items-center gap-3">
                   {getActivityIcon(activity["Activity Type"])}
-                  <span className="ml-2 text-zinc-300">{activity["Activity Type"]}</span>
+                  <div>
+                    <div className="font-medium text-zinc-100 line-clamp-1">
+                      {activity["Title"]}
+                    </div>
+                    <div className="text-sm text-zinc-400">
+                      {activity["Activity Type"]}
+                    </div>
+                  </div>
                 </div>
               </td>
-              <td className="py-4 text-zinc-300">{formatDate(activity["Date"])}</td>
-              <td className="py-4 text-zinc-300">{activity["Title"]}</td>
-              <td className="py-4 text-zinc-300">{activity["Distance"]} km</td>
+              <td className="py-4 text-zinc-300 whitespace-nowrap">
+                {formatDistanceToNow(new Date(activity["Date"]), { addSuffix: true })}
+              </td>
+              <td className="py-4 text-zinc-300">{activity["Distance"]}</td>
               <td className="py-4 text-zinc-300">{activity["Time"]}</td>
               <td className="py-4 pr-6 text-zinc-300">{activity["Average HR"]}</td>
             </tr>

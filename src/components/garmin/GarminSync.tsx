@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "./ui/button"
-import { Input } from "./ui/input"
+import { Button } from "../ui/button"
+import { Input } from "../ui/input"
 import { GarminService } from "@/lib/garmin"
 import { getWorkouts } from "@/lib/db"
 import { toast } from "sonner"
