@@ -1,32 +1,26 @@
 import { Sport } from './workout-types'
 
-export interface ActivitySplit {
-  distance: number
-  duration: number
-  pace?: string
-  heartRate?: number
-  power?: number
-}
+export type ActivitySport = Sport | 'other'
 
+/** A completed session, imported from a Garmin export. */
 export interface Activity {
   id: string
   title: string
-  description?: string
-  sport: Sport
+  sport: ActivitySport
+  /** Garmin's own label, e.g. "Pool Swim" or "Strength Training" */
+  activityType: string
+  /** ISO date-time */
   date: string
-  duration: number // in seconds
-  distance?: number // in meters
-  elevationGain?: number // in meters
-  avgHeartRate?: number // in bpm
-  maxHeartRate?: number // in bpm
-  avgPower?: number // in watts
-  maxPower?: number // in watts
-  avgPace?: string // format: "MM:SS"
+  /** Seconds */
+  duration: number
+  /** Metres */
+  distance?: number
+  /** Metres */
+  elevationGain?: number
+  avgHeartRate?: number
+  maxHeartRate?: number
+  avgPower?: number
+  /** Garmin's moving pace: "M:SS" per 100 m for swims, per km for runs */
+  avgPace?: string
   calories?: number
-  perceivedExertion?: number // 1-10 scale
-  notes?: string
-  splits?: ActivitySplit[]
-  workoutId?: string // reference to planned workout if applicable
-  createdAt: string
-  updatedAt: string
 }

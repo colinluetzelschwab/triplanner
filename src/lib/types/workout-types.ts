@@ -1,153 +1,66 @@
-import { Sport } from './threshold-types'
+export type Sport = 'swim' | 'bike' | 'run'
+
+export type BlockType = 'warmup' | 'mainset' | 'cooldown'
 
 export interface Intensity {
-    type: 'zone' | 'pace' | 'power'
-    value: string
-    stressLevel?: 'Low' | 'Moderate' | 'High' | 'Very High'
-}
-
-export interface Recovery {
-    duration: string | number
-    intensity: Intensity
-}
-
-export interface Interval {
-    id: string
-    duration?: string
-    intensity: Intensity
-    repeats?: {
-        count: number
-        recovery: Recovery
-    }
-    notes?: string
-    // Swim specific
-    unit?: 'time' | 'distance'
-    distance?: number
-}
-
-export interface BlockRepeat {
-    count: number
-    recovery: {
-        unit: 'time' | 'distance'
-        duration?: string
-        distance?: number
-        intensity: {
-            type: 'zone'
-            value: string
-        }
-    }
-}
-
-export interface Block {
-    id: string
-    type: string
-    intervals: Interval[]
-    repeats?: BlockRepeat
-}
-
-export interface Workout {
-    id: string
-    title: string
-    type: Sport
-    date?: string
-    blocks: Block[]
-    duration?: string
-    focus?: string
-    intensity?: string
-}
-
-export interface SwimInterval extends Interval {
-    unit: 'time' | 'distance'
-    distance?: number
-    repeats?: {
-        count: number
-        recovery: {
-            duration: number // in seconds
-            intensity: {
-                type: 'zone'
-                value: string
-            }
-        }
-    }
-}
-
-export interface SwimWorkout extends Workout {
-    poolLength: 25 | 50
-    type: 'swim'
-    blocks: Block[]
-}
-
-export type Sport = 'swim' | 'bike' | 'run' | 'strength' | 'other'
-export type WorkoutType = 'endurance' | 'tempo' | 'interval' | 'recovery' | 'race' | 'other'
-
-export interface WorkoutInterval {
-    id: string
-    duration: number // in seconds
-    intensity: string
-    description: string
-    repeat?: number
-}
-
-export interface WorkoutBlock {
-    id: string
-    title: string
-    description?: string
-    intervals: WorkoutInterval[]
-    repeat?: number
-}
-
-export interface Workout {
-    id: string
-    title: string
-    description?: string
-    sport: Sport
-    type: WorkoutType
-    date: string
-    blocks: WorkoutBlock[]
-    totalDuration?: number // in seconds
-    completed?: boolean
-    notes?: string
-    createdAt: string
-    updatedAt: string
-}
-
-export interface BlockBase {
-    id: string;
-    type: 'warmup' | 'mainset' | 'cooldown';
-    intervals: Interval[];
-    repeats?: BlockRepeat;
-}
-
-export interface IntervalBase {
-    id: string;
-    intensity: Intensity;
-    repeats?: IntervalRepeat;
+  type: 'zone'
+  /** Zone key, 'z1' to 'z6' */
+  value: string
 }
 
 export interface IntervalRepeat {
-    count: number;
-    recovery: {
-        duration: string | number;
-        intensity: {
-            type: 'zone';
-            value: string;
-        };
-    };
+  count: number
+  recovery: {
+    /** Rest between repeats, in seconds */
+    duration: number
+    intensity: Intensity
+  }
 }
 
-export interface TimeInterval extends IntervalBase {
-    duration: string;
-    unit?: 'time';
+export interface Interval {
+  id: string
+  /** Time-based unless set to 'distance' (swim sets) */
+  unit?: 'time' | 'distance'
+  /** "MM:SS", used when unit is 'time' */
+  duration?: string
+  /** Metres, used when unit is 'distance' */
+  distance?: number
+  intensity: Intensity
+  repeats?: IntervalRepeat
+  notes?: string
 }
 
-export interface Block extends BlockBase {}
+export interface BlockRepeat {
+  count: number
+  recovery: {
+    unit: 'time' | 'distance'
+    /** "MM:SS" */
+    duration?: string
+    distance?: number
+    intensity: Intensity
+  }
+}
 
-export type Interval = TimeInterval | SwimInterval;
+export interface Block {
+  id: string
+  type: BlockType
+  intervals: Interval[]
+  repeats?: BlockRepeat
+}
 
+/**
+ * A workout without a date lives in the library. Scheduling a workout puts a
+ * dated copy on the plan; `templateId` points back to the library entry.
+ */
 export interface Workout {
-    id: string;
-    title: string;
-    type: Sport;
-    blocks: Block[];
-    duration?: number;
+  id: string
+  title: string
+  type: Sport
+  blocks: Block[]
+  /** "yyyy-MM-dd" when scheduled */
+  date?: string
+  templateId?: string
+  description?: string
+  createdAt?: string
+  updatedAt?: string
 }

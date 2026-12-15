@@ -1,103 +1,106 @@
-import { Block, Workout } from "@/lib/types";
+import { Block, Interval, Workout } from '@/lib/types'
+import { SWIM_PACE_PER_100, ZoneKey } from '@/lib/zones'
 
-// Define pace per 100m for each zone (in seconds)
-const SWIM_PACE_PER_HUNDRED: Record<string, number> = {
-  'z1': 150, // 2:30 per 100m
-  'z2': 135, // 2:15 per 100m
-  'z3': 120, // 2:00 per 100m
-  'z4': 105, // 1:45 per 100m
-  'z5': 90,  // 1:30 per 100m
-  'z6': 75   // 1:15 per 100m
-};
-
-/**
- * Calculate the total duration of a workout in seconds
- */
-export function calculateWorkoutDurationInSeconds(blocks: Block[]): number {
-  let totalSeconds = 0;
-  
-  blocks.forEach(block => {
-    // Apply block repeats if any
-    const blockRepeats = block.repeats?.count || 1;
-    
-    for (let blockRepeat = 0; blockRepeat < blockRepeats; blockRepeat++) {
-      block.intervals.forEach(interval => {
-        // Handle time-based intervals
-        if ('duration' in interval && interval.duration && (!('unit' in interval) || interval.unit === 'time')) {
-          // Parse MM:SS format
-          const [minutes, seconds] = interval.duration.split(':').map(Number);
-          const durationSeconds = (minutes * 60) + (seconds || 0);
-          
-          if (interval.repeats) {
-            // Main interval repeated
-            totalSeconds += durationSeconds * interval.repeats.count;
-            
-            // Recovery between repeats
-            const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
-              ? interval.repeats.recovery.duration 
-              : parseInt(interval.repeats.recovery.duration || '0');
-              
-            totalSeconds += recoverySeconds * (interval.repeats.count - 1);
-          } else {
-            totalSeconds += durationSeconds;
-          }
-        }
-        // Handle distance-based intervals (swim)
-        else if ('unit' in interval && interval.unit === 'distance' && interval.distance) {
-          const zone = interval.intensity.value;
-          const pace = SWIM_PACE_PER_HUNDRED[zone] || 120; // Default to 2:00/100m if zone not found
-          
-          // Calculate time based on distance and pace
-          const durationSeconds = (interval.distance / 100) * pace;
-          
-          if (interval.repeats) {
-            // Main interval repeated
-            totalSeconds += durationSeconds * interval.repeats.count;
-            
-            // Recovery between repeats
-            const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
-              ? interval.repeats.recovery.duration 
-              : parseInt(interval.repeats.recovery.duration || '0');
-              
-            totalSeconds += recoverySeconds * (interval.repeats.count - 1);
-          } else {
-            totalSeconds += durationSeconds;
-          }
-        }
-      });
-    }
-  });
-  
-  return totalSeconds;
+/** "MM:SS" (or "H:MM:SS") to seconds. Empty or unreadable input counts as 0. */
+export function parseDuration(value?: string): number {
+  if (!value) return 0
+  const parts = value.split(':').map((p) => Number(p) || 0)
+  return parts.reduce((total, part) => total * 60 + part, 0)
 }
 
-/**
- * Format duration in seconds to a human-readable string (Xh Ym)
- */
-export function formatDurationFromSeconds(seconds: number, roundToNearest: number = 5): string {
-  // Convert to minutes
-  const totalMinutes = Math.round(seconds / 60);
-  
-  // Round to nearest X minutes (default 5)
-  const roundedMinutes = Math.round(totalMinutes / roundToNearest) * roundToNearest;
-  
-  // Format as hours and minutes
-  const hours = Math.floor(roundedMinutes / 60);
-  const minutes = roundedMinutes % 60;
-  
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  } else {
-    return `${minutes}m`;
+/** Seconds for one repetition of an interval. */
+export function intervalSeconds(interval: Interval): number {
+  if (interval.unit === 'distance') {
+    const pace = SWIM_PACE_PER_100[interval.intensity.value as ZoneKey] ?? 120
+    return ((interval.distance ?? 0) / 100) * pace
   }
+  return parseDuration(interval.duration)
 }
 
-/**
- * Get formatted workout duration
- */
+export interface Segment {
+  seconds: number
+  zone: string
+  distance?: number
+  recovery?: boolean
+}
+
+/** The workout as a flat timeline: every repeat and every rest in order. */
+export function workoutSegments(blocks: Block[]): Segment[] {
+  const segments: Segment[] = []
+
+  for (const block of blocks ?? []) {
+    const blockCount = block.repeats?.count ?? 1
+
+    for (let b = 0; b < blockCount; b++) {
+      for (const interval of block.intervals ?? []) {
+        const count = interval.repeats?.count ?? 1
+        for (let r = 0; r < count; r++) {
+          segments.push({
+            seconds: intervalSeconds(interval),
+            zone: interval.intensity.value,
+            distance: interval.unit === 'distance' ? interval.distance : undefined,
+          })
+          if (interval.repeats && r < count - 1 && interval.repeats.recovery.duration > 0) {
+            segments.push({
+              seconds: interval.repeats.recovery.duration,
+              zone: interval.repeats.recovery.intensity.value,
+              recovery: true,
+            })
+          }
+        }
+      }
+
+      const rest = block.repeats?.recovery
+      if (rest && b < blockCount - 1 && rest.unit === 'time' && rest.duration) {
+        segments.push({ seconds: parseDuration(rest.duration), zone: rest.intensity.value, recovery: true })
+      }
+    }
+  }
+
+  return segments.filter((s) => s.seconds > 0)
+}
+
+export function calculateWorkoutDurationInSeconds(blocks: Block[]): number {
+  return workoutSegments(blocks).reduce((total, s) => total + s.seconds, 0)
+}
+
+/** Total swim distance in metres, 0 for time-based workouts. */
+export function workoutDistance(blocks: Block[]): number {
+  return workoutSegments(blocks).reduce((total, s) => total + (s.distance ?? 0), 0)
+}
+
+/** Share of time spent in each zone, z1 first. */
+export function zoneDistribution(blocks: Block[]): { zone: string; seconds: number; share: number }[] {
+  const totals: Record<string, number> = {}
+  let all = 0
+  for (const s of workoutSegments(blocks)) {
+    totals[s.zone] = (totals[s.zone] ?? 0) + s.seconds
+    all += s.seconds
+  }
+  return Object.entries(totals)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([zone, seconds]) => ({ zone, seconds, share: all ? seconds / all : 0 }))
+}
+
+/** "1h 05m", "45m". Rounded to the nearest `roundTo` minutes. */
+export function formatDurationFromSeconds(seconds: number, roundTo = 5): string {
+  const minutes = Math.round(Math.round(seconds / 60) / roundTo) * roundTo
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}m`
+  return `${h}h ${m.toString().padStart(2, '0')}m`
+}
+
+/** "1:05:30", "45:12". */
+export function formatClock(seconds: number): string {
+  const s = Math.round(seconds)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  const mm = h > 0 ? m.toString().padStart(2, '0') : String(m)
+  return `${h > 0 ? `${h}:` : ''}${mm}:${sec.toString().padStart(2, '0')}`
+}
+
 export function getFormattedWorkoutDuration(workout: Workout): string {
-  if (!workout.blocks) return '';
-  
-  const durationSeconds = calculateWorkoutDurationInSeconds(workout.blocks);
-  return formatDurationFromSeconds(durationSeconds);
-} 
+  return formatDurationFromSeconds(calculateWorkoutDurationInSeconds(workout.blocks))
+}
