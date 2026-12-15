@@ -3,15 +3,7 @@
 import {useEffect, useState} from "react"
 import {Button} from "../ui/button"
 import {toast} from "sonner"
-import 'react-circular-progressbar/dist/styles.css'
-import {thresholdsDB} from "@/lib/db"
-import {v4 as uuidv4} from 'uuid'
 import {Trash2} from 'lucide-react'
-import {EditingField, ThresholdHistory, ZoneType} from "@/lib/types"
-import {ThresholdCard} from "./ThresholdCard"
-import {ThresholdDialog} from "./ThresholdDialog"
-import {ZoneTypeTabs} from "./ZoneTypeTabs"
-import {ZoneDisplay} from "./ZoneDisplay"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

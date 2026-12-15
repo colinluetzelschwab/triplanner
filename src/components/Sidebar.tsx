@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Calendar, Plus, RefreshCw, Activity, ListChecks, Menu, X } from "lucide-react"
+import { Home, Calendar, Activity, ListChecks, Menu, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
@@ -12,7 +12,6 @@ const navItems = [
   { name: "Weekly Planner", href: "/planner", icon: Calendar },
   { name: "Workouts", href: "/workouts", icon: ListChecks },
   { name: "Thresholds", href: "/thresholds", icon: Activity },
-  { name: "Sync to Garmin", href: "/sync", icon: RefreshCw },
 ]
 
 interface SidebarProps {
