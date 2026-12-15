@@ -2,7 +2,7 @@ import { addDays, addWeeks, differenceInCalendarDays, format, parseISO, startOfW
 import { Activity, Block, BlockType, Interval, Sport, Threshold, Workout } from '@/lib/types'
 
 /** Bump to reseed visitors who already have an older demo set. */
-export const DEMO_VERSION = '3'
+export const DEMO_VERSION = '4'
 
 // ---------------------------------------------------------------------------
 // Small builders so the library below reads like a coach's notes.
@@ -143,6 +143,13 @@ export interface DemoData {
   activities: Activity[]
 }
 
+function withoutDateStamps(title: string) {
+  return title
+    .replace(/\s*-\s*\d{4}-\d{2}-\d{2}$/, '')
+    .replace(/\d{4}-\d{2}-\d{2}\s*/g, '')
+    .trim()
+}
+
 export async function buildDemoData(today = new Date()): Promise<DemoData> {
   counter = 0
   const now = today.toISOString()
@@ -157,7 +164,13 @@ export async function buildDemoData(today = new Date()): Promise<DemoData> {
   const weeks = latest ? Math.floor(differenceInCalendarDays(today, parseISO(latest)) / 7) : 0
   const shift = (iso: string) => addWeeks(parseISO(iso), weeks)
 
-  const activities = raw.map((a) => ({ ...a, date: format(shift(a.date), "yyyy-MM-dd'T'HH:mm:ss") }))
+  // Garmin titles are kept as exported, minus the date stamps some apps add:
+  // after the shift they would contradict the date shown next to them.
+  const activities = raw.map((a) => ({
+    ...a,
+    title: withoutDateStamps(a.title),
+    date: format(shift(a.date), "yyyy-MM-dd'T'HH:mm:ss"),
+  }))
 
   const thresholds: Threshold[] = TESTS.map((t, i) => ({
     ...t,
