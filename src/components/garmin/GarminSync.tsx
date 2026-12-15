@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Button } from "../ui/button"
 import { Input } from "../ui/input"
 import { GarminService } from "@/lib/garmin"
-import { getWorkouts } from "@/lib/db"
+import { workoutsDB } from "@/lib/db"
 import { toast } from "sonner"
 
 export default function GarminSync() {
@@ -23,7 +23,7 @@ export default function GarminSync() {
       const garmin = GarminService.getInstance()
       await garmin.authenticate({ username, password })
       
-      const workouts = await getWorkouts()
+      const workouts = await workoutsDB.getAll()
       await garmin.syncWorkouts(workouts)
       
       toast.success("Workouts synced with Garmin successfully!")

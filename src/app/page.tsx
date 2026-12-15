@@ -1,47 +1,33 @@
 "use client"
 
-import { DashboardContent } from "@/components/dashboard/DashboardContent"
-import { useEffect, useState } from "react"
-import { getAllWorkouts } from "@/lib/db"
-import { Workout } from "@/lib/types"
+import { useState } from "react"
+import { Calendar } from "@/components/calendar/Calendar"
+import { WeeklySchedule } from "@/components/calendar/WeeklySchedule"
+import { ThresholdsView } from "@/components/thresholds/ThresholdsView"
+import { RecentActivities } from "@/components/dashboard/RecentActivities"
+import { LoadingSpinner } from "@/components/ui/loading-spinner"
 
-export default function DashboardPage() {
-  const [upcomingWorkouts, setUpcomingWorkouts] = useState<Workout[]>([])
-  const [loading, setLoading] = useState(true)
+export default function Home() {
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date())
 
-  useEffect(() => {
-    const loadWorkouts = async () => {
-      try {
-        const workouts = await getAllWorkouts()
-        
-        // Filter for upcoming workouts
-        const today = new Date()
-        const upcoming = workouts
-          .filter(workout => workout.date && new Date(workout.date) >= today)
-          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-          .slice(0, 5)
-        
-        setUpcomingWorkouts(upcoming)
-      } catch (error) {
-        console.error('Error loading workouts:', error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadWorkouts()
-  }, [])
-
-  if (loading) {
-    return (
-      <main className="p-8 lg:p-10">
-        <div className="flex items-center justify-center h-[80vh]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+  return (
+    <div className="container py-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <Calendar 
+            selectedDate={selectedDate} 
+            onSelectDate={setSelectedDate}
+          />
+          <WeeklySchedule 
+            selectedDate={selectedDate}
+          />
         </div>
-      </main>
-    )
-  }
-
-  return <DashboardContent upcomingWorkouts={upcomingWorkouts} />
+        <div className="space-y-6">
+          <ThresholdsView />
+          <RecentActivities />
+        </div>
+      </div>
+    </div>
+  )
 }
 

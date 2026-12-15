@@ -40,9 +40,7 @@ export default function Layout({ children }: LayoutProps) {
         onOpenChange={handleSidebarChange}
       />
       <main 
-        className={`transition-all duration-300 ${
-          isSidebarOpen && !isMobile ? 'lg:pl-64' : ''
-        } p-4 lg:p-8`}
+        className={`transition-all duration-300 lg:pl-64 p-4 lg:p-8`}
       >
         {children}
       </main>

@@ -1,317 +1,122 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { DndProvider, useDrag, useDrop } from "react-dnd"
-import { HTML5Backend } from "react-dnd-html5-backend"
-import { Bike, Waves, PlayCircle, ChevronLeft, ChevronRight, Plus } from "lucide-react"
-import { getWorkoutsByDate, saveWorkout, getAllWorkouts } from "@/lib/db"
-import { format, startOfWeek, addDays, addWeeks, subWeeks, parseISO, startOfDay, isValid, startOfToday } from "date-fns"
-import { Button } from "../ui/button"
-import { toast } from "sonner"
-import { cn } from "@/lib/utils"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
-import { Calendar } from "../ui/calendar"
-import { v4 as uuidv4 } from "uuid"
-import { ScheduleWorkoutDialog } from "./ScheduleWorkoutDialog"
-import { WorkoutDetailsDialog } from "../workouts/WorkoutDetailsDialog"
+import { useState, useEffect, useMemo } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay } from "date-fns"
 import { Workout } from "@/lib/types"
-import { WorkoutCard } from "../workouts/WorkoutCard"
+import { useWorkouts } from "@/hooks/useWorkouts"
+import { Skeleton } from "@/components/ui/skeleton"
+import { formatDuration } from "@/lib/utils/workout-utils"
+import { Badge } from "@/components/ui/badge"
 
-interface DroppableProps {
-  date: Date
-  workouts: Workout[]
-  moveWorkout: (workout: Workout, date: Date) => void
-  onWorkoutClick: (workout: Workout) => void
+interface WeeklyScheduleProps {
+  selectedDate: Date
 }
 
-interface DraggableWorkoutProps {
-  workout: Workout
-  index: number
-  onClick: (workout: Workout) => void
-}
-
-const getWorkoutIcon = (type: string) => {
-  switch (type) {
-    case "swim":
-      return <Waves className="h-4 w-4 text-blue-400" />
-    case "bike":
-      return <Bike className="h-4 w-4 text-green-400" />
-    case "run":
-      return <PlayCircle className="h-4 w-4 text-red-400" />
-    default:
-      return null
-  }
-}
-
-const DraggableWorkout = ({ workout, index, onClick }: DraggableWorkoutProps) => {
-  const [{ isDragging }, drag] = useDrag({
-    type: "workout",
-    item: { workout, index },
-    collect: (monitor) => ({
-      isDragging: monitor.isDragging(),
-    }),
-  })
-
-  return (
-    <div
-      ref={drag}
-      className={cn(isDragging && 'opacity-50')}
-    >
-      <WorkoutCard 
-        workout={workout} 
-        onClick={() => onClick(workout)}
-      />
-    </div>
-  )
-}
-
-const DroppableDay = ({ date, workouts, moveWorkout, onWorkoutClick }: DroppableProps) => {
-  const [{ isOver }, drop] = useDrop<
-    { workout: Workout },
-    void,
-    { isOver: boolean }
-  >({
-    accept: "workout",
-    drop: (item) => {
-      moveWorkout(item.workout, date)
-    },
-    collect: (monitor) => ({
-      isOver: monitor.isOver(),
-    }),
-  })
-
-  return (
-    <div
-      ref={drop}
-      className={cn(
-        "min-h-[180px] bg-zinc-900/50 rounded-lg p-2 space-y-1",
-        isOver && "ring-2 ring-zinc-700"
-      )}
-    >
-      <div className="text-sm font-medium text-zinc-500">
-        {format(date, 'd')}
-      </div>
-      {workouts.map((workout, index) => (
-        <DraggableWorkout
-          key={workout.id}
-          workout={workout}
-          index={index}
-          onClick={onWorkoutClick}
-        />
-      ))}
-    </div>
-  )
-}
-
-function WeeklyProgress({ workouts }: { workouts: Workout[] }) {
-  const workoutCounts = workouts?.reduce((acc, workout) => {
-    const type = workout?.type || 'unknown'
-    acc[type] = (acc[type] || 0) + 1
-    return acc
-  }, {} as Record<string, number>) || {}
-
-  return (
-    <div className="grid grid-cols-3 gap-4 mb-6">
-      <div className="flex items-center gap-2">
-        <Waves className="h-5 w-5 text-blue-400" />
-        <div>
-          <div className="text-sm font-medium text-zinc-200">Swim</div>
-          <div className="text-xs text-zinc-400">{workoutCounts['swim'] || 0} workouts</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2">
-        <Bike className="h-5 w-5 text-green-400" />
-        <div>
-          <div className="text-sm font-medium text-zinc-200">Bike</div>
-          <div className="text-xs text-zinc-400">{workoutCounts['bike'] || 0} workouts</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2">
-        <PlayCircle className="h-5 w-5 text-red-400" />
-        <div>
-          <div className="text-sm font-medium text-zinc-200">Run</div>
-          <div className="text-xs text-zinc-400">{workoutCounts['run'] || 0} workouts</div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function WeeklySchedule() {
-  const [currentWeekStart, setCurrentWeekStart] = useState(
-    format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-  )
-  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null)
+export function WeeklySchedule({ selectedDate }: WeeklyScheduleProps) {
+  const { workouts, loading, error, getWorkoutsByDate } = useWorkouts()
   const [weeklyWorkouts, setWeeklyWorkouts] = useState<Record<string, Workout[]>>({})
-  const [allWorkouts, setAllWorkouts] = useState<Workout[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-
-  const weekDates = [...Array(7)].map((_, i) => 
-    addDays(parseISO(currentWeekStart), i)
-  )
-
+  
+  // Memoize the week days to prevent recreation on every render
+  const weekDays = useMemo(() => {
+    const weekStart = startOfWeek(selectedDate, { weekStartsOn: 0 })
+    const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 0 })
+    return eachDayOfInterval({ start: weekStart, end: weekEnd })
+  }, [selectedDate])
+  
   useEffect(() => {
-    loadWorkouts()
-  }, [currentWeekStart])
-
-  const loadWorkouts = async () => {
-    setIsLoading(true)
-    try {
-      const workouts = await getAllWorkouts()
-      const grouped = workouts.reduce((acc, workout) => {
-        if (!workout.date) return acc
-        if (!acc[workout.date]) acc[workout.date] = []
-        acc[workout.date].push(workout)
-        return acc
-      }, {} as Record<string, Workout[]>)
-      setWeeklyWorkouts(grouped)
-      setAllWorkouts(Object.values(grouped).flat())
-    } catch (error) {
-      toast.error("Failed to load workouts")
-    }
-    setIsLoading(false)
-  }
-
-  const handleSchedule = async (workout: Workout, date: Date) => {
-    try {
-      const updatedWorkout = {
-        ...workout,
-        date: format(date, 'yyyy-MM-dd')
+    async function loadWeeklyWorkouts() {
+      const workoutsByDay: Record<string, Workout[]> = {}
+      
+      for (const day of weekDays) {
+        const dateStr = format(day, 'yyyy-MM-dd')
+        const dayWorkouts = await getWorkoutsByDate(dateStr)
+        workoutsByDay[dateStr] = dayWorkouts
       }
-      await saveWorkout(updatedWorkout)
-      await loadWorkouts()
-      toast.success("Workout scheduled")
-    } catch (error) {
-      toast.error("Failed to schedule workout")
+      
+      setWeeklyWorkouts(workoutsByDay)
     }
+    
+    loadWeeklyWorkouts()
+  }, [selectedDate, weekDays, getWorkoutsByDate])
+  
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Weekly Schedule</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-red-500">
+            Error loading workouts: {error.message}
+          </div>
+        </CardContent>
+      </Card>
+    )
   }
-
-  const handleReschedule = async (workout: Workout, newDate: Date) => {
-    try {
-      const updatedWorkout = {
-        ...workout,
-        date: format(newDate, 'yyyy-MM-dd')
-      }
-      await saveWorkout(updatedWorkout)
-      await loadWorkouts()
-      toast.success("Workout rescheduled")
-    } catch (error) {
-      toast.error("Failed to reschedule workout")
-    }
-  }
-
-  const moveWorkout = async (workout: Workout, newDate: Date) => {
-    await handleReschedule(workout, newDate)
-  }
-
-  const navigateWeek = (direction: 'prev' | 'next') => {
-    const newDate = direction === 'prev'
-      ? subWeeks(parseISO(currentWeekStart), 1)
-      : addWeeks(parseISO(currentWeekStart), 1)
-    setCurrentWeekStart(format(newDate, 'yyyy-MM-dd'))
-  }
-
-  const goToToday = () => {
-    setCurrentWeekStart(format(startOfWeek(startOfToday(), { weekStartsOn: 1 }), 'yyyy-MM-dd'))
-  }
-
-  if (isLoading) {
-    return <div>Loading...</div> // Or a proper loading spinner
-  }
-
+  
   return (
-    <div className="space-y-6">
-      <DndProvider backend={HTML5Backend}>
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center space-x-4">
-                <Button variant="outline" size="icon" onClick={() => navigateWeek('prev')}>
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <div className="font-medium">
-                  Week of {format(parseISO(currentWeekStart), 'MMM d, yyyy')}
-                </div>
-                <Button variant="outline" size="icon" onClick={() => navigateWeek('next')}>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <Button 
-                  variant="outline" 
-                  onClick={goToToday}
-                  className="ml-2"
-                >
-                  Today
-                </Button>
+    <Card>
+      <CardHeader>
+        <CardTitle>Weekly Schedule</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {loading ? (
+            Array.from({ length: 7 }).map((_, i) => (
+              <div key={i} className="flex flex-col space-y-2">
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="h-16 w-full" />
               </div>
-              <ScheduleWorkoutDialog onSchedule={handleSchedule} />
-            </div>
-
-            <div className="grid grid-cols-7 gap-2">
-              {weekDates.map((date) => (
-                <div key={format(date, 'yyyy-MM-dd')} className="text-sm text-center text-zinc-400">
-                  {format(date, 'EEEE')}
-                </div>
-              ))}
-              {weekDates.map((date) => {
-                const dayWorkouts = weeklyWorkouts[format(date, 'yyyy-MM-dd')] || []
-                return (
-                  <DroppableDay
-                    key={format(date, 'yyyy-MM-dd')}
-                    date={date}
-                    workouts={dayWorkouts}
-                    moveWorkout={moveWorkout}
-                    onWorkoutClick={setSelectedWorkout}
-                  />
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Next Week Preview */}
-          <div className="space-y-4 opacity-50">
-            <div className="font-medium text-zinc-400">
-              Next Week
-            </div>
-            <div className="grid grid-cols-7 gap-2">
-              {weekDates.map((date) => (
-                <div key={format(date, 'yyyy-MM-dd')} className="text-sm text-center text-zinc-400">
-                  {format(date, 'EEEE')}
-                </div>
-              ))}
-              {[...Array(7)].map((_, i) => {
-                const date = addDays(addWeeks(parseISO(currentWeekStart), 1), i)
-                const dayWorkouts = weeklyWorkouts[format(date, 'yyyy-MM-dd')] || []
-                return (
-                  <div
-                    key={format(date, 'yyyy-MM-dd')}
-                    className="min-h-[180px] bg-zinc-900/50 rounded-lg p-2 space-y-1"
-                  >
-                    <div className="text-sm font-medium text-zinc-500">
-                      {format(date, 'd')}
+            ))
+          ) : (
+            weekDays.map(day => {
+              const dateStr = format(day, 'yyyy-MM-dd')
+              const dayWorkouts = weeklyWorkouts[dateStr] || []
+              const isToday = isSameDay(day, new Date())
+              const isSelected = isSameDay(day, selectedDate)
+              
+              return (
+                <div key={dateStr} className="space-y-2">
+                  <h3 className={`text-sm font-medium ${isToday ? 'text-primary' : ''} ${isSelected ? 'underline' : ''}`}>
+                    {format(day, 'EEEE, MMMM d')}
+                  </h3>
+                  
+                  {dayWorkouts.length === 0 ? (
+                    <div className="p-4 border border-dashed rounded-md text-zinc-500 text-sm">
+                      No workouts scheduled
                     </div>
-                    {dayWorkouts.map((workout) => (
-                      <WorkoutCard
-                        key={workout.id}
-                        workout={workout}
-                      />
-                    ))}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {dayWorkouts.map(workout => (
+                        <div 
+                          key={workout.id} 
+                          className="p-4 border rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <h4 className="font-medium">{workout.title}</h4>
+                              <p className="text-sm text-zinc-500">{workout.description}</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline">{workout.sport}</Badge>
+                              <Badge variant="secondary">{workout.type}</Badge>
+                            </div>
+                          </div>
+                          <div className="mt-2 text-sm text-zinc-500">
+                            Duration: {formatDuration(workout.totalDuration || 0)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
         </div>
-      </DndProvider>
-
-      <WorkoutDetailsDialog
-        workout={selectedWorkout}
-        open={!!selectedWorkout}
-        onOpenChange={(open) => {
-          if (!open) setSelectedWorkout(null)
-        }}
-        onReschedule={handleReschedule}
-      />
-    </div>
+      </CardContent>
+    </Card>
   )
 }
 

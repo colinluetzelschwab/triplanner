@@ -1,6 +1,6 @@
 "use client"
 
-import ThresholdSettings from "@/components/thresholds/ThresholdSettings"
+import { ThresholdsView } from "@/components/thresholds/ThresholdsView"
 import GarminSync from "@/components/garmin/GarminSync"
 import { PageHeader } from "@/components/ui/page-header"
 
@@ -15,7 +15,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 rounded-xl border border-zinc-800/50 shadow-xl shadow-black/10">
           <h2 className="text-xl font-semibold text-white mb-4">Threshold Settings</h2>
-          <ThresholdSettings />
+          <ThresholdsView />
         </div>
         <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 rounded-xl border border-zinc-800/50 shadow-xl shadow-black/10">
           <h2 className="text-xl font-semibold text-white mb-4">Garmin Sync</h2>

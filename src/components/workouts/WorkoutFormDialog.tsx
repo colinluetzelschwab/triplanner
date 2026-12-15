@@ -8,7 +8,7 @@ import { Plus, Trash2, ArrowDown, ArrowUp, ChevronDown, ChevronUp } from "lucide
 import { v4 as uuidv4 } from 'uuid'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
 import { toast } from "sonner"
-import { saveWorkout } from "@/lib/db"
+import { workoutsDB } from "@/lib/db"
 import { Sport, Interval, Block, Workout } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
@@ -133,7 +133,7 @@ export function WorkoutFormDialog({
     }
 
     try {
-      await saveWorkout({
+      await workoutsDB.save({
         id: mode === 'edit' ? workout!.id : uuidv4(),
         title,
         type,

@@ -3,7 +3,6 @@
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { Toaster } from 'sonner'
-import { initDB } from '@/lib/db'
 import "@/styles/cursors.css"
 import { ReactNode } from 'react'
 import Layout from '@/components/Layout'

@@ -2,7 +2,7 @@
 
 import { PlayIcon as Run, Bike, FishIcon as Swimming } from "lucide-react"
 import { Card } from "@/components/ui/card"
-import { ChartContainer, ChartStyle as Chart } from "@/components/ui/chart"
+import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import * as RechartsPrimitive from "recharts"
 
 interface Activity {

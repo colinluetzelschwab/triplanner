@@ -1,136 +1,86 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { PlayIcon as Run, Bike, FishIcon as Swimming } from "lucide-react"
-import Papa from 'papaparse'
-import { formatDistanceToNow } from 'date-fns'
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Activity } from "@/lib/types"
+import { formatDate, formatDuration } from "@/lib/utils"
+import { useActivities } from "@/hooks/useActivities"
+import { LoadingSpinner } from "@/components/ui/loading-spinner"
+import { ErrorDisplay } from "@/components/ui/error-display"
 
-interface Activity {
-  'Activity Type': string
-  'Date': string
-  'Title': string
-  'Distance': string
-  'Time': string
-  'Average HR': string
-  'Max HR': string
-  'Avg Speed': string
-  'Max Speed': string
-  'Total Ascent': string
-  'Total Descent': string
-  'Moving Time': string
-  'Elapsed Time': string
-  'Calories': string
-}
-
-interface RecentActivitiesProps {
-  onActivityClick?: (activity: any) => void
-}
-
-export function RecentActivities({ onActivityClick }: RecentActivitiesProps) {
-  const [activities, setActivities] = useState<Activity[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    loadActivities()
-  }, [])
-
-  const loadActivities = async () => {
-    try {
-      const response = await fetch('/data/activities.csv')
-      if (!response.ok) {
-        throw new Error(`Failed to fetch activities: ${response.status}`)
-      }
-      
-      const csvText = await response.text()
-      const { data } = Papa.parse<Activity>(csvText, {
-        header: true,
-        skipEmptyLines: true,
-        transformHeader: (header) => header.trim(),
-      })
-
-      setActivities(data)
-      setLoading(false)
-    } catch (error) {
-      console.error("Error loading activities:", error)
-      setLoading(false)
-    }
-  }
-
-  const getActivityIcon = (type: string) => {
-    switch (type?.toLowerCase()) {
-      case "running":
-        return <Run className="h-4 w-4 text-red-400" />
-      case "cycling":
-      case "road cycling":
-      case "virtual cycling":
-        return <Bike className="h-4 w-4 text-green-400" />
-      case "swimming":
-      case "pool swimming":
-      case "open water swimming":
-        return <Swimming className="h-4 w-4 text-blue-400" />
-      default:
-        return null
-    }
-  }
-
-  const formatDate = (dateString: string) => {
-    try {
-      return formatDistanceToNow(new Date(dateString), { addSuffix: true })
-    } catch (error) {
-      return dateString
-    }
-  }
+export function RecentActivities({ onActivityClick }: { onActivityClick?: (activity: Activity) => void }) {
+  const { activities, loading, error } = useActivities()
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-40">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Activities</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <LoadingSpinner />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Activities</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ErrorDisplay message={error.message} />
+        </CardContent>
+      </Card>
     )
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[600px]">
-        <thead>
-          <tr className="border-b border-zinc-800">
-            <th className="text-left py-3 pl-6 text-zinc-400 font-medium">Activity</th>
-            <th className="text-left py-3 text-zinc-400 font-medium">Date</th>
-            <th className="text-left py-3 text-zinc-400 font-medium">Distance</th>
-            <th className="text-left py-3 text-zinc-400 font-medium">Time</th>
-            <th className="text-left py-3 pr-6 text-zinc-400 font-medium">Avg HR</th>
-          </tr>
-        </thead>
-        <tbody>
-          {activities.map((activity, index) => (
-            <tr
-              key={index}
-              className="border-b border-zinc-800/50 hover:bg-zinc-800/30 cursor-pointer transition-colors"
-              onClick={() => onActivityClick?.(activity)}
-            >
-              <td className="py-4 pl-6">
-                <div className="flex items-center gap-3">
-                  {getActivityIcon(activity["Activity Type"])}
-                  <div>
-                    <div className="font-medium text-zinc-100 line-clamp-1">
-                      {activity["Title"]}
-                    </div>
-                    <div className="text-sm text-zinc-400">
-                      {activity["Activity Type"]}
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td className="py-4 text-zinc-300 whitespace-nowrap">
-                {formatDistanceToNow(new Date(activity["Date"]), { addSuffix: true })}
-              </td>
-              <td className="py-4 text-zinc-300">{activity["Distance"]}</td>
-              <td className="py-4 text-zinc-300">{activity["Time"]}</td>
-              <td className="py-4 pr-6 text-zinc-300">{activity["Average HR"]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent Activities</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {activities.length === 0 ? (
+          <p className="text-sm text-zinc-500">No activities found</p>
+        ) : (
+          <div className="space-y-4">
+            {activities.slice(0, 5).map((activity) => (
+              <ActivityItem key={activity.id} activity={activity} onClick={onActivityClick} />
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function ActivityItem({ activity, onClick }: { activity: Activity, onClick?: (activity: Activity) => void }) {
+  const getActivityIcon = (sport: string) => {
+    switch (sport.toLowerCase()) {
+      case "swim":
+        return "🏊‍♂️"
+      case "bike":
+        return "🚴‍♂️"
+      case "run":
+        return "🏃‍♂️"
+      default:
+        return "🏋️‍♂️"
+    }
+  }
+
+  return (
+    <div className="flex items-center space-x-3 cursor-pointer" onClick={() => onClick?.(activity)}>
+      <div className="text-xl">{getActivityIcon(activity.sport)}</div>
+      <div className="flex-1">
+        <h4 className="text-sm font-medium">{activity.title}</h4>
+        <p className="text-xs text-zinc-500">{activity.date ? formatDate(new Date(activity.date)) : ''}</p>
+      </div>
+      <div className="text-right">
+        <p className="text-sm">{activity.distance ? `${(activity.distance/1000).toFixed(2)} km` : formatDuration(Math.round((activity.duration || 0)/60))}</p>
+        <p className="text-xs text-zinc-500">{activity.sport}</p>
+      </div>
     </div>
   )
 }

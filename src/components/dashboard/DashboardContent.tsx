@@ -5,11 +5,7 @@ import { Button } from "../ui/button"
 import { RecentActivities } from "./RecentActivities"
 import { ArrowRight, Plus, RefreshCw, Calendar, Target, TrendingUp, Award } from "lucide-react"
 import { Workout } from "@/lib/types"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
-import { useState } from "react"
 import { formatDistanceToNow } from "date-fns"
-import { ActivityDetails } from "../activities/ActivityDetails"
-import type { Activity } from "@/components/activities/ActivityDetails"
 
 interface DashboardCardProps {
   href?: string
@@ -64,8 +60,6 @@ interface DashboardContentProps {
 }
 
 export function DashboardContent({ upcomingWorkouts }: DashboardContentProps) {
-  const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
-
   return (
     <main className="p-8 lg:p-10 space-y-8">
       <div>
@@ -111,9 +105,7 @@ export function DashboardContent({ upcomingWorkouts }: DashboardContentProps) {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 rounded-xl border border-zinc-800/50 shadow-xl shadow-black/10">
           <h2 className="text-xl font-semibold text-white mb-6">Recent Activities</h2>
-          <RecentActivities 
-            onActivityClick={(activity) => setSelectedActivity(activity)} 
-          />
+          <RecentActivities />
         </div>
 
         <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 rounded-xl border border-zinc-800/50 shadow-xl shadow-black/10">
@@ -135,12 +127,7 @@ export function DashboardContent({ upcomingWorkouts }: DashboardContentProps) {
         </div>
       </div>
 
-      {selectedActivity && (
-        <ActivityDetails 
-          activity={selectedActivity} 
-          onClose={() => setSelectedActivity(null)} 
-        />
-      )}
+      {/* Activity details dialog removed during cleanup; can be reintroduced later */}
     </main>
   )
 }

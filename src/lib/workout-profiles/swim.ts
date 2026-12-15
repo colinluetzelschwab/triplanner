@@ -1,6 +1,6 @@
 // New file for swim-specific workout configuration
-import { Sport, Block, SwimInterval, Zone } from "@/lib/types"
-import { v4 as uuidv4 } from 'uuid'
+import {Block, Intensity, SwimInterval} from "@/lib/types"
+import {v4 as uuidv4} from 'uuid'
 
 export interface SwimInterval extends Interval {
   unit: 'time' | 'distance'
@@ -14,10 +14,7 @@ export interface SwimInterval extends Interval {
     count: number
     recovery: {
       duration: number // in seconds
-      intensity: {
-        type: 'zone'
-        value: 'z1' | 'z2'
-      }
+      intensity: Intensity;
     }
   }
   notes?: string // For technique notes like "with paddles", "drill", etc.

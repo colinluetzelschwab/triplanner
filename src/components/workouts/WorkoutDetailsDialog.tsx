@@ -1,12 +1,12 @@
 "use client"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
-import { Bike, Waves, PlayCircle, Pencil, CalendarDays, Clock, Target, Zap } from "lucide-react"
+import { Bike, Waves, PlayCircle, Clock, Target, Zap } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Workout, Block, Interval } from "@/lib/types"
-import { Button } from "../ui/button"
 import { Card } from "../ui/card"
 import { useState } from "react"
+import { calculateWorkoutDurationInSeconds } from "@/lib/utils/workout-duration"
 
 interface WorkoutDetailsDialogProps {
   workout: Workout | null
@@ -19,10 +19,8 @@ interface WorkoutDetailsDialogProps {
 export function WorkoutDetailsDialog({
   workout,
   open,
-  onOpenChange,
-  onEdit,
-  onReschedule
-}: WorkoutDetailsDialogProps) {
+  onOpenChange
+                                     }: WorkoutDetailsDialogProps) {
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null)
 
   if (!workout || !workout.blocks) return null
@@ -37,25 +35,9 @@ export function WorkoutDetailsDialog({
   }
 
   const getTotalDuration = (blocks: Block[]) => {
-    let total = 0
-    blocks.forEach(block => {
-      block.intervals.forEach(interval => {
-        if (!interval.duration) return
-        const [mins, secs] = interval.duration.split(':').map(Number)
-        const duration = (mins * 60) + secs
-        if (interval.repeats) {
-          total += duration * interval.repeats.count
-          const recoverySeconds = typeof interval.repeats.recovery.duration === 'number' 
-            ? interval.repeats.recovery.duration 
-            : parseInt(interval.repeats.recovery.duration)
-          total += recoverySeconds * (interval.repeats.count - 1)
-        } else {
-          total += duration
-        }
-      })
-    })
-    const minutes = Math.floor(total / 60)
-    const seconds = total % 60
+    const totalSeconds = calculateWorkoutDurationInSeconds(blocks)
+    const minutes = Math.floor(totalSeconds / 60)
+    const seconds = Math.floor(totalSeconds % 60)
     return `${minutes}:${seconds.toString().padStart(2, '0')}`
   }
 
@@ -360,7 +342,8 @@ const getAllIntervals = (blocks: Block[]) => {
               intervals.push({
                 interval: {
                   duration: `${Math.floor(recoverySeconds / 60)}:${(recoverySeconds % 60).toString().padStart(2, '0')}`,
-                  intensity: interval.repeats.recovery.intensity
+                  intensity: interval.repeats.recovery.intensity,
+                  id: ""
                 },
                 width: `${(recoverySeconds / totalSeconds) * 100}%`
               })

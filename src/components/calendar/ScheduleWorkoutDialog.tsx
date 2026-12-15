@@ -13,7 +13,7 @@ import {
 import { format, addDays, startOfWeek } from "date-fns"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { getWorkouts, getWorkoutsByDate } from "@/lib/db"
+import { workoutsDB } from "@/lib/db"
 import { Calendar } from "@/components/ui/calendar"
 import { Workout } from "@/lib/types"
 import { Waves, Bike, PlayCircle } from "lucide-react"
@@ -34,7 +34,7 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
 
   useEffect(() => {
     const loadWorkouts = async () => {
-      const workouts = await getWorkouts()
+      const workouts = await workoutsDB.getAll()
       setWorkouts(workouts)
     }
     if (open) {
@@ -45,7 +45,7 @@ export function ScheduleWorkoutDialog({ onSchedule }: ScheduleWorkoutDialogProps
   useEffect(() => {
     const loadScheduledWorkouts = async () => {
       if (selectedDate) {
-        const workouts = await getWorkoutsByDate(format(selectedDate, 'yyyy-MM-dd'))
+        const workouts = await workoutsDB.getByDate(format(selectedDate, 'yyyy-MM-dd'))
         setScheduledWorkouts(workouts)
       }
     }
