@@ -1,88 +1,40 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useMemo } from 'react'
+import { toast } from 'sonner'
 import { workoutsDB } from '@/lib/db'
 import { Workout } from '@/lib/types'
-import { toast } from 'sonner'
+import { useCollection } from './useCollection'
+
+const load = () => workoutsDB.getAll()
 
 export function useWorkouts() {
-  const [workouts, setWorkouts] = useState<Workout[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
+  const { items: workouts, loading, error } = useCollection(load)
 
-  useEffect(() => {
-    async function loadWorkouts() {
-      try {
-        setLoading(true)
-        const data = await workoutsDB.getAll()
-        setWorkouts(data || [])
-      } catch (err) {
-        console.error('Error loading workouts:', err)
-        setError(err instanceof Error ? err : new Error('Failed to load workouts'))
-      } finally {
-        setLoading(false)
-      }
-    }
+  const library = useMemo(
+    () => workouts.filter((w) => !w.date).sort((a, b) => a.title.localeCompare(b.title)),
+    [workouts],
+  )
+  const scheduled = useMemo(() => workouts.filter((w) => !!w.date), [workouts])
 
-    loadWorkouts()
-  }, [])
-
-  // Memoize this function to prevent it from changing on every render
-  const getWorkoutsByDate = useCallback(async (date: string): Promise<Workout[]> => {
+  const saveWorkout = async (workout: Workout) => {
     try {
-      return await workoutsDB.getByDate(date)
-    } catch (err) {
-      console.error(`Error getting workouts for date ${date}:`, err)
-      return []
-    }
-  }, [])
-
-  const saveWorkout = async (workout: Workout): Promise<boolean> => {
-    try {
-      // Update timestamps
       const now = new Date().toISOString()
-      const workoutToSave = {
-        ...workout,
-        updatedAt: now,
-        createdAt: workout.createdAt || now
-      }
-      
-      await workoutsDB.save(workoutToSave)
-      
-      // Update local state
-      setWorkouts(prev => {
-        const exists = prev.some(w => w.id === workout.id)
-        if (exists) {
-          return prev.map(w => w.id === workout.id ? workoutToSave : w)
-        } else {
-          return [...prev, workoutToSave]
-        }
-      })
-      
+      await workoutsDB.save({ ...workout, createdAt: workout.createdAt ?? now, updatedAt: now })
       return true
-    } catch (err) {
-      console.error('Error saving workout:', err)
-      toast.error('Failed to save workout')
+    } catch {
+      toast.error("Couldn't save the workout")
       return false
     }
   }
 
-  const deleteWorkout = async (id: string): Promise<boolean> => {
+  const deleteWorkout = async (id: string) => {
     try {
       await workoutsDB.delete(id)
-      setWorkouts(prev => prev.filter(workout => workout.id !== id))
       return true
-    } catch (err) {
-      console.error('Error deleting workout:', err)
-      toast.error('Failed to delete workout')
+    } catch {
+      toast.error("Couldn't delete the workout")
       return false
     }
   }
 
-  return {
-    workouts,
-    loading,
-    error,
-    saveWorkout,
-    deleteWorkout,
-    getWorkoutsByDate
-  }
-} 
+  return { workouts, library, scheduled, loading, error, saveWorkout, deleteWorkout }
+}

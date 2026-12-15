@@ -1,254 +1,133 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb'
-import { Workout, Threshold, Activity } from '@/lib/types'
+import { Activity, Threshold, Workout } from '@/lib/types'
+import { buildDemoData, DEMO_VERSION } from './demo'
 
 interface TriPlanDB extends DBSchema {
-    workouts: {
-        key: string
-        value: Workout
-        indexes: { 'by-date': string }
-    }
-    thresholds: {
-        key: string
-        value: Threshold
-    }
-    activities: {
-        key: string
-        value: Activity
-        indexes: { 'by-date': string }
-    }
+  workouts: {
+    key: string
+    value: Workout
+    indexes: { 'by-date': string }
+  }
+  thresholds: {
+    key: string
+    value: Threshold
+  }
+  activities: {
+    key: string
+    value: Activity
+    indexes: { 'by-date': string }
+  }
+  meta: {
+    key: string
+    value: { key: string; value: string }
+  }
 }
+
+const DB_NAME = 'triplan-db'
+const DB_VERSION = 4
+const CHANGE_EVENT = 'triplan:change'
 
 let dbPromise: Promise<IDBPDatabase<TriPlanDB>> | null = null
 
-const getDB = () => {
-    if (!dbPromise) {
-        // Increment the version number to trigger the upgrade function
-        dbPromise = openDB<TriPlanDB>('triplan-db', 3, {
-            upgrade(db, oldVersion, newVersion, transaction) {
-                // If this is a new database (version 1)
-                if (oldVersion < 1) {
-                    // Create stores for the first time
-                    if (!db.objectStoreNames.contains('workouts')) {
-                        const workoutStore = db.createObjectStore('workouts', { keyPath: 'id' })
-                        workoutStore.createIndex('by-date', 'date')
-                    }
-                    
-                    if (!db.objectStoreNames.contains('thresholds')) {
-                        db.createObjectStore('thresholds', { keyPath: 'id' })
-                    }
-                    
-                    if (!db.objectStoreNames.contains('activities')) {
-                        const activityStore = db.createObjectStore('activities', { keyPath: 'id' })
-                        activityStore.createIndex('by-date', 'date')
-                    }
-                }
-                
-                // If upgrading from version 1 to 2, add missing indexes
-                if (oldVersion === 1 && newVersion >= 2) {
-                    // Add indexes if they don't exist
-                    if (db.objectStoreNames.contains('workouts')) {
-                        const workoutStore = transaction.objectStore('workouts')
-                        if (!workoutStore.indexNames.contains('by-date')) {
-                            workoutStore.createIndex('by-date', 'date')
-                        }
-                    }
-                    
-                    if (db.objectStoreNames.contains('activities')) {
-                        const activityStore = transaction.objectStore('activities')
-                        if (!activityStore.indexNames.contains('by-date')) {
-                            activityStore.createIndex('by-date', 'date')
-                        }
-                    }
-                }
-                
-                // Version 3: Ensure thresholds store exists
-                if (oldVersion < 3) {
-                    if (!db.objectStoreNames.contains('thresholds')) {
-                        db.createObjectStore('thresholds', { keyPath: 'id' })
-                    }
-                }
-            }
-        })
-    }
-    return dbPromise
+function openDatabase() {
+  return openDB<TriPlanDB>(DB_NAME, DB_VERSION, {
+    upgrade(db, oldVersion) {
+      // Before v4 thresholds were one nested record and workouts had two shapes.
+      // Nothing there is worth migrating, so start clean.
+      if (oldVersion < 4) {
+        for (const name of Array.from(db.objectStoreNames)) db.deleteObjectStore(name)
+      }
+      db.createObjectStore('workouts', { keyPath: 'id' }).createIndex('by-date', 'date')
+      db.createObjectStore('thresholds', { keyPath: 'id' })
+      db.createObjectStore('activities', { keyPath: 'id' }).createIndex('by-date', 'date')
+      db.createObjectStore('meta', { keyPath: 'key' })
+    },
+  })
 }
 
-// Workouts DB operations
-const workoutsLocalDB = {
-    async getAll(): Promise<Workout[]> {
-        const db = await getDB()
-        return db.getAll('workouts')
-    },
-    
-    async getById(id: string): Promise<Workout | undefined> {
-        const db = await getDB()
-        return db.get('workouts', id)
-    },
-    
-    async getByDate(date: string): Promise<Workout[]> {
-        const db = await getDB()
-        return db.getAllFromIndex('workouts', 'by-date', date)
-    },
-    
-    async save(workout: Workout): Promise<string> {
-        const db = await getDB()
-        await db.put('workouts', workout)
-        return workout.id
-    },
-    
-    async delete(id: string): Promise<void> {
-        const db = await getDB()
-        await db.delete('workouts', id)
-    }
+async function seed(db: IDBPDatabase<TriPlanDB>) {
+  const data = await buildDemoData()
+  const tx = db.transaction(['workouts', 'thresholds', 'activities', 'meta'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('workouts').clear(),
+    tx.objectStore('thresholds').clear(),
+    tx.objectStore('activities').clear(),
+  ])
+  await Promise.all([
+    ...data.workouts.map((w) => tx.objectStore('workouts').put(w)),
+    ...data.thresholds.map((t) => tx.objectStore('thresholds').put(t)),
+    ...data.activities.map((a) => tx.objectStore('activities').put(a)),
+    tx.objectStore('meta').put({ key: 'seeded', value: DEMO_VERSION }),
+  ])
+  await tx.done
 }
 
-// Thresholds DB operations
-const thresholdsLocalDB = {
-    async get(): Promise<Threshold> {
-        try {
-            const db = await getDB()
-            // We're storing thresholds as a single object with ID 'thresholds'
-            const thresholds = await db.get('thresholds', 'thresholds')
-            
-            if (!thresholds) {
-                // If no thresholds object exists yet, create a default one
-                const defaultThresholds = {
-                    id: 'thresholds',
-                    thresholds: {
-                        swim: { threshold: "" },
-                        bike: { ftp: "", thresholdHR: "" },
-                        run: { threshold: "", thresholdHR: "" }
-                    },
-                    vo2max: {
-                        running: 45,
-                        cycling: 48,
-                    },
-                    history: []
-                }
-                
-                // Save the default thresholds
-                await db.put('thresholds', defaultThresholds)
-                return defaultThresholds
-            }
-            
-            return thresholds
-        } catch (error) {
-            console.error('Error getting thresholds:', error)
-            // Return a default thresholds object if there's an error
-            return {
-                id: 'thresholds',
-                thresholds: {
-                    swim: { threshold: "" },
-                    bike: { ftp: "", thresholdHR: "" },
-                    run: { threshold: "", thresholdHR: "" }
-                },
-                vo2max: {
-                    running: 45,
-                    cycling: 48,
-                },
-                history: []
-            }
-        }
-    },
-    
-    async getAll(): Promise<Threshold[]> {
-        try {
-            const db = await getDB()
-            // For compatibility with the useThresholds hook
-            const thresholdData = await this.get()
-            
-            // If there's history data, return it as an array
-            if (thresholdData && Array.isArray(thresholdData.history)) {
-                return thresholdData.history
-            }
-            
-            // Otherwise return an empty array
-            return []
-        } catch (error) {
-            console.error('Error getting all thresholds:', error)
-            return []
-        }
-    },
-    
-    async save(threshold: Threshold): Promise<void> {
-        try {
-            const db = await getDB()
-            
-            // If this is a threshold with sport property, it's a history entry
-            if (threshold.sport) {
-                // Get the current thresholds object
-                const thresholds = await this.get()
-                
-                // Initialize history array if it doesn't exist
-                if (!thresholds.history) {
-                    thresholds.history = []
-                }
-                
-                // Check if we're updating an existing threshold
-                const existingIndex = thresholds.history.findIndex((t: any) => t.id === threshold.id)
-                
-                if (existingIndex >= 0) {
-                    // Update existing threshold
-                    thresholds.history[existingIndex] = threshold
-                } else {
-                    // Add new threshold to history
-                    thresholds.history.push(threshold)
-                }
-                
-                // Save the updated thresholds object
-                await db.put('thresholds', thresholds)
-            } else {
-                // This is the main thresholds object
-                await db.put('thresholds', threshold)
-            }
-        } catch (error) {
-            console.error('Error saving threshold:', error)
-            throw error
-        }
-    },
-    
-    async deleteHistoryEntry(id: string): Promise<void> {
-        const db = await getDB()
-        const thresholds = await this.get()
-        if (thresholds && thresholds.history) {
-            thresholds.history = thresholds.history.filter((entry: any) => entry.id !== id)
-            await this.save(thresholds)
-        }
-    },
-    
-    async delete(id: string): Promise<void> {
-        // Implement delete method for compatibility with useThresholds hook
-        await this.deleteHistoryEntry(id)
-    }
+/** Opens the database and fills it with demo data on the first visit. */
+function getDB() {
+  if (!dbPromise) {
+    dbPromise = openDatabase().then(async (db) => {
+      const seeded = await db.get('meta', 'seeded')
+      if (seeded?.value !== DEMO_VERSION) await seed(db)
+      return db
+    })
+  }
+  return dbPromise
 }
 
-// Activities DB operations
-const activitiesLocalDB = {
-    async getAll(): Promise<Activity[]> {
-        const db = await getDB()
-        return db.getAll('activities')
-    },
-    
-    async getById(id: string): Promise<Activity | undefined> {
-        const db = await getDB()
-        return db.get('activities', id)
-    },
-    
-    async getByDate(date: string): Promise<Activity[]> {
-        const db = await getDB()
-        return db.getAllFromIndex('activities', 'by-date', date)
-    },
-    
-    async save(activity: Activity): Promise<string> {
-        const db = await getDB()
-        await db.put('activities', activity)
-        return activity.id
-    },
-    
-    async delete(id: string): Promise<void> {
-        const db = await getDB()
-        await db.delete('activities', id)
-    }
+function notifyChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGE_EVENT))
 }
 
-export { workoutsLocalDB, thresholdsLocalDB, activitiesLocalDB }
+/** Calls `listener` whenever any store changes. Returns an unsubscribe function. */
+export function onDataChange(listener: () => void) {
+  window.addEventListener(CHANGE_EVENT, listener)
+  return () => window.removeEventListener(CHANGE_EVENT, listener)
+}
+
+/** Throws away everything and loads the demo data again. */
+export async function resetDemoData() {
+  const db = await getDB()
+  await seed(db)
+  notifyChange()
+}
+
+export const workoutsLocalDB = {
+  async getAll(): Promise<Workout[]> {
+    return (await getDB()).getAll('workouts')
+  },
+  async getById(id: string): Promise<Workout | undefined> {
+    return (await getDB()).get('workouts', id)
+  },
+  async getByDate(date: string): Promise<Workout[]> {
+    return (await getDB()).getAllFromIndex('workouts', 'by-date', date)
+  },
+  async save(workout: Workout): Promise<string> {
+    await (await getDB()).put('workouts', workout)
+    notifyChange()
+    return workout.id
+  },
+  async delete(id: string): Promise<void> {
+    await (await getDB()).delete('workouts', id)
+    notifyChange()
+  },
+}
+
+export const thresholdsLocalDB = {
+  async getAll(): Promise<Threshold[]> {
+    return (await getDB()).getAll('thresholds')
+  },
+  async save(threshold: Threshold): Promise<void> {
+    await (await getDB()).put('thresholds', threshold)
+    notifyChange()
+  },
+  async delete(id: string): Promise<void> {
+    await (await getDB()).delete('thresholds', id)
+    notifyChange()
+  },
+}
+
+export const activitiesLocalDB = {
+  async getAll(): Promise<Activity[]> {
+    return (await getDB()).getAll('activities')
+  },
+}
