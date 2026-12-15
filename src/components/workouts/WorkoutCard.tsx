@@ -1,121 +1,79 @@
 "use client"
 
-import { Clock, Pencil, Copy, Trash2, Waves, Bike, PlayCircle } from "lucide-react"
+import { Copy, Pencil, Trash2 } from "lucide-react"
 import { Workout } from "@/lib/types"
-import { cn, getTotalMinutes } from "@/lib/utils"
-import { getFormattedWorkoutDuration } from "@/lib/utils/workout-duration"
-import { Button } from "../ui/button"
+import { cn, getFormattedWorkoutDuration, workoutDistance } from "@/lib/utils"
+import { sportIcon, sportLabel } from "@/lib/sports"
+import { Button } from "@/components/ui/button"
 import { WorkoutIntensityGraph } from "./WorkoutIntensityGraph"
 
 interface WorkoutCardProps {
   workout: Workout
-  compact?: boolean
-  onClick?: (workout: Workout) => void
+  onOpen?: (workout: Workout) => void
   onEdit?: (workout: Workout) => void
   onDuplicate?: (workout: Workout) => void
-  onDelete?: (id: string) => void
+  onDelete?: (workout: Workout) => void
 }
 
-export function WorkoutCard({ 
-  workout, 
-  compact = false, 
-  onClick,
-  onEdit,
-  onDuplicate,
-  onDelete 
-}: WorkoutCardProps) {
-  const duration = workout.blocks ? getTotalMinutes(workout.blocks) : workout.duration
-
-  const getWorkoutIcon = (type: string) => {
-    const iconClass = "h-4 w-4"
-    switch (type) {
-      case "swim":
-        return <Waves className={`${iconClass} text-blue-400`} />
-      case "bike":
-        return <Bike className={`${iconClass} text-green-400`} />
-      case "run":
-        return <PlayCircle className={`${iconClass} text-red-400`} />
-      default:
-        return null
-    }
-  }
+export function WorkoutCard({ workout, onOpen, onEdit, onDuplicate, onDelete }: WorkoutCardProps) {
+  const Icon = sportIcon(workout.type)
+  const distance = workout.type === "swim" ? workoutDistance(workout.blocks) : 0
+  const hasActions = onEdit || onDuplicate || onDelete
 
   return (
-      <div
-          className={cn(
-              "group relative rounded-lg border p-4 hover:bg-zinc-900/50 transition-colors",
-              workout.type === 'swim' ? "border-blue-500/20 text-blue-400" :
-                  workout.type === 'bike' ? "border-green-500/20 text-green-400" :
-                      "border-red-500/20 text-red-400",
-              onClick && 'cursor-pointer'
-          )}
+    <article className="group relative flex flex-col rounded-lg border border-zinc-800 bg-card transition-colors hover:border-zinc-700">
+      <button
+        type="button"
+        onClick={() => onOpen?.(workout)}
+        className="flex flex-1 flex-col gap-3 rounded-lg p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {/* Action Buttons */}
-        {!compact && (
-            <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              {onEdit && (
-                  <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit(workout);
-                      }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-              )}
-              {onDuplicate && (
-                  <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDuplicate(workout);
-                      }}
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-              )}
-              {onDelete && (
-                  <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-zinc-400 hover:text-red-400"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(workout.id);
-                      }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-              )}
-            </div>
-        )}
-
-        {/* Card Content */}
-        <div onClick={() => onClick?.(workout)} className="space-y-2">
-          <div className="flex items-center gap-2">
-            {getWorkoutIcon(workout.type)}
-            <span className="font-medium text-white">{workout.title}</span>
-          </div>
-
-          {workout.blocks && !compact && (
-              <WorkoutIntensityGraph blocks={workout.blocks} compact />
-          )}
-
-          <div className="flex items-center justify-between text-xs opacity-80">
-            <span className="capitalize">{workout.type}</span>
-            {duration && (
-                <div className="flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  <span>{getFormattedWorkoutDuration(workout)}</span>
-                </div>
-            )}
-          </div>
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
+          <Icon className="h-3.5 w-3.5" />
+          <span>{sportLabel(workout.type)}</span>
+          <span className="ml-auto tabular-nums text-zinc-300">
+            {distance > 0 && `${distance.toLocaleString("en")} m · `}
+            {getFormattedWorkoutDuration(workout)}
+          </span>
         </div>
-      </div>
-  );
+        <div className={cn(hasActions && "pr-20 sm:pr-0")}>
+          <h3 className="font-medium leading-snug">{workout.title}</h3>
+          {workout.description && <p className="mt-1 text-sm text-zinc-400">{workout.description}</p>}
+        </div>
+        <WorkoutIntensityGraph blocks={workout.blocks} className="mt-auto" />
+      </button>
+
+      {hasActions && (
+        <div className="absolute right-2 top-9 flex gap-0.5 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+          {onEdit && <CardAction label="Edit" icon={Pencil} onClick={() => onEdit(workout)} />}
+          {onDuplicate && <CardAction label="Duplicate" icon={Copy} onClick={() => onDuplicate(workout)} />}
+          {onDelete && <CardAction label="Delete" icon={Trash2} onClick={() => onDelete(workout)} danger />}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function CardAction({
+  label,
+  icon: Icon,
+  onClick,
+  danger,
+}: {
+  label: string
+  icon: typeof Pencil
+  onClick: () => void
+  danger?: boolean
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn("h-8 w-8 text-zinc-500", danger ? "hover:text-rose-400" : "hover:text-zinc-100")}
+    >
+      <Icon className="h-4 w-4" />
+    </Button>
+  )
 }

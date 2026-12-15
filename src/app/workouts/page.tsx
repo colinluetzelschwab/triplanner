@@ -1,111 +1,103 @@
-// src/app/workouts/page.tsx
 "use client"
 
-import { useState, useEffect } from "react"
-import { Workout } from "@/lib/types"
-import { WorkoutCard } from "@/components/workouts/WorkoutCard"
-import { WorkoutFormDialog } from "@/components/workouts/WorkoutFormDialog"
-import { WorkoutDetailsDialog } from "@/components/workouts/WorkoutDetailsDialog"
+import { useState } from "react"
+import { Pencil, Plus } from "lucide-react"
+import { Page } from "@/components/shell/Page"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
+import { SportFilter, SportFilterValue } from "@/components/SportFilter"
+import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { WorkoutCard } from "@/components/workouts/WorkoutCard"
+import { WorkoutDetailsDialog } from "@/components/workouts/WorkoutDetailsDialog"
+import { WorkoutFormDialog } from "@/components/workouts/WorkoutFormDialog"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkouts } from "@/hooks/useWorkouts"
-import { LoadingSpinner } from "@/components/ui/loading-spinner"
-import { ErrorDisplay } from "@/components/ui/error-display"
+import { Workout } from "@/lib/types"
 
 export default function WorkoutsPage() {
-  const { workouts, loading, error, saveWorkout, deleteWorkout } = useWorkouts()
-  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null)
-  const [showWorkoutDetails, setShowWorkoutDetails] = useState(false)
-  const [showWorkoutForm, setShowWorkoutForm] = useState(false)
-  const [formMode, setFormMode] = useState<'create' | 'edit' | 'duplicate'>('create')
+  const { library, loading, deleteWorkout } = useWorkouts()
+  const [filter, setFilter] = useState<SportFilterValue>("all")
+  const [viewing, setViewing] = useState<Workout | null>(null)
+  const [editing, setEditing] = useState<{ mode: "create" | "edit" | "duplicate"; workout: Workout | null } | null>(null)
+  const [deleting, setDeleting] = useState<Workout | null>(null)
 
-  const handleCreateWorkout = () => {
-    setSelectedWorkout(null)
-    setFormMode('create')
-    setShowWorkoutForm(true)
-  }
-
-  const handleEditWorkout = (workout: Workout) => {
-    setSelectedWorkout(workout)
-    setFormMode('edit')
-    setShowWorkoutForm(true)
-  }
-
-  const handleDuplicateWorkout = (workout: Workout) => {
-    setSelectedWorkout(workout)
-    setFormMode('duplicate')
-    setShowWorkoutForm(true)
-  }
-
-  const handleViewWorkout = (workout: Workout) => {
-    setSelectedWorkout(workout)
-    setShowWorkoutDetails(true)
-  }
-
-  const handleDeleteWorkout = async (id: string) => {
-    await deleteWorkout(id)
-  }
-
-  const handleSaveWorkout = async () => {
-    // Refresh workouts after save
-    setShowWorkoutForm(false)
-  }
-
-  if (loading) {
-    return <LoadingSpinner />
-  }
-
-  if (error) {
-    return <ErrorDisplay message={error.message} />
-  }
+  const shown = filter === "all" ? library : library.filter((w) => w.type === filter)
 
   return (
-    <div className="container py-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Workouts</h1>
-        <Button onClick={handleCreateWorkout}>
-          <Plus className="h-4 w-4 mr-2" />
-          Create Workout
+    <Page
+      title="Workouts"
+      description="Your library. Add a workout to a day from the planner."
+      actions={
+        <Button onClick={() => setEditing({ mode: "create", workout: null })} className="gap-1.5">
+          <Plus className="h-4 w-4" /> New workout
         </Button>
-      </div>
+      }
+    >
+      <SportFilter value={filter} onChange={setFilter} counts={countBySport(library)} />
 
-      {workouts.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-zinc-500 mb-4">No workouts found</p>
-          <Button onClick={handleCreateWorkout}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Your First Workout
-          </Button>
+      {loading ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-36" />
+          ))}
+        </div>
+      ) : shown.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-zinc-800 px-6 py-12 text-center text-sm text-zinc-400">
+          No workouts here yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {workouts.map(workout => (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((workout) => (
             <WorkoutCard
               key={workout.id}
               workout={workout}
-              onClick={handleViewWorkout}
-              onEdit={handleEditWorkout}
-              onDuplicate={handleDuplicateWorkout}
-              onDelete={handleDeleteWorkout}
+              onOpen={setViewing}
+              onEdit={(w) => setEditing({ mode: "edit", workout: w })}
+              onDuplicate={(w) => setEditing({ mode: "duplicate", workout: w })}
+              onDelete={setDeleting}
             />
           ))}
         </div>
       )}
 
-      <WorkoutFormDialog
-        mode={formMode}
-        workout={selectedWorkout}
-        open={showWorkoutForm}
-        onOpenChange={setShowWorkoutForm}
-        onSave={handleSaveWorkout}
+      <WorkoutDetailsDialog
+        workout={viewing}
+        open={!!viewing}
+        onOpenChange={(open) => !open && setViewing(null)}
+        actions={
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => {
+              setEditing({ mode: "edit", workout: viewing })
+              setViewing(null)
+            }}
+          >
+            <Pencil className="h-4 w-4" /> Edit
+          </Button>
+        }
       />
 
-      <WorkoutDetailsDialog
-        workout={selectedWorkout}
-        open={showWorkoutDetails}
-        onOpenChange={setShowWorkoutDetails}
-        onEdit={handleEditWorkout}
+      <WorkoutFormDialog
+        mode={editing?.mode ?? "create"}
+        workout={editing?.workout}
+        open={!!editing}
+        onOpenChange={(open) => !open && setEditing(null)}
       />
-    </div>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete “${deleting?.title}”?`}
+        description="It leaves the library. Sessions already on the plan stay."
+        confirmLabel="Delete"
+        onConfirm={() => deleting && deleteWorkout(deleting.id)}
+      />
+    </Page>
   )
+}
+
+function countBySport(workouts: Workout[]) {
+  return workouts.reduce<Record<string, number>>((acc, w) => ({ ...acc, [w.type]: (acc[w.type] ?? 0) + 1 }), {
+    all: workouts.length,
+  })
 }

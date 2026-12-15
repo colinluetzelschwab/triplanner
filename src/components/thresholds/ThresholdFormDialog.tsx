@@ -1,163 +1,111 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { v4 as uuidv4 } from "uuid"
+import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { useThresholds } from "@/hooks/useThresholds"
-import { Threshold, Sport } from "@/lib/types"
-import { toast } from "sonner"
-import { v4 as uuidv4 } from 'uuid'
+import { Sport, Threshold } from "@/lib/types"
+import { SPORTS } from "@/lib/sports"
+import { parsePace } from "@/lib/zones"
+import { thresholdsDB } from "@/lib/db"
 
-interface ThresholdFormDialogProps {
-  mode: 'create' | 'edit'
-  threshold: Threshold | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSave: () => void
+export const THRESHOLD_LABEL: Record<Sport, { name: string; unit: string; placeholder: string }> = {
+  swim: { name: "CSS pace", unit: "/100m", placeholder: "1:45" },
+  bike: { name: "FTP", unit: "W", placeholder: "280" },
+  run: { name: "Threshold pace", unit: "/km", placeholder: "4:40" },
 }
 
-export function ThresholdFormDialog({
-  mode,
-  threshold,
-  open,
-  onOpenChange,
-  onSave
-}: ThresholdFormDialogProps) {
-  const { thresholds, addThreshold, updateThreshold } = useThresholds()
-  
-  const [formData, setFormData] = useState<Partial<Threshold>>({
-    id: threshold?.id || '',
-    sport: threshold?.sport || 'swim',
-    value: threshold?.value || '',
-    date: threshold?.date || new Date().toISOString().split('T')[0],
-    notes: threshold?.notes || ''
-  })
+interface ThresholdFormDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  threshold: Threshold | null
+  defaultSport?: Sport
+}
 
-  const handleChange = (field: keyof Threshold, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-  }
+export function ThresholdFormDialog({ open, onOpenChange, threshold, defaultSport = "run" }: ThresholdFormDialogProps) {
+  const [sport, setSport] = useState<Sport>(defaultSport)
+  const [value, setValue] = useState("")
+  const [date, setDate] = useState("")
+  const [notes, setNotes] = useState("")
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!open) return
+    setSport(threshold?.sport ?? defaultSport)
+    setValue(threshold?.value ?? "")
+    setDate(threshold?.date ?? new Date().toISOString().slice(0, 10))
+    setNotes(threshold?.notes ?? "")
+  }, [open, threshold, defaultSport])
+
+  const label = THRESHOLD_LABEL[sport]
+  const valid = sport === "bike" ? Number(value) > 0 : !Number.isNaN(parsePace(value))
+
+  const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    try {
-      // Validate form
-      if (!formData.sport || !formData.value || !formData.date) {
-        toast.error('Please fill in all required fields')
-        return
-      }
-      
-      // Create or update threshold
-      const thresholdToSave: Threshold = {
-        id: formData.id || uuidv4(),
-        sport: formData.sport as Sport,
-        value: formData.value,
-        date: formData.date,
-        notes: formData.notes || ''
-      }
-      
-      if (mode === 'create') {
-        await addThreshold(thresholdToSave)
-      } else {
-        await updateThreshold(thresholdToSave)
-      }
-      
-      toast.success(`Threshold ${mode === 'create' ? 'created' : 'updated'} successfully`)
-      onSave()
-      onOpenChange(false)
-    } catch (error) {
-      console.error('Error saving threshold:', error)
-      toast.error('Failed to save threshold')
+    if (!valid) {
+      toast.error(sport === "bike" ? "Enter FTP in watts" : "Enter pace as m:ss")
+      return
     }
-  }
-
-  const getValueLabel = (sport: string): string => {
-    switch (sport) {
-      case 'swim':
-        return 'Threshold Pace (min/100m)'
-      case 'bike':
-        return 'FTP (watts)'
-      case 'run':
-        return 'Threshold Pace (min/km)'
-      default:
-        return 'Threshold Value'
-    }
+    await thresholdsDB.save({ id: threshold?.id ?? uuidv4(), sport, value: value.trim(), date, notes: notes.trim() })
+    toast.success("Zones updated")
+    onOpenChange(false)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === 'create' ? 'Add New Threshold' : 'Edit Threshold'}
-          </DialogTitle>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle>{threshold ? "Edit test result" : "Log a test result"}</DialogTitle>
         </DialogHeader>
-        
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-          <div className="space-y-2">
-            <Label htmlFor="sport">Sport</Label>
-            <Select
-              value={formData.sport}
-              onValueChange={(value) => handleChange('sport', value)}
-              disabled={mode === 'edit'} // Can't change sport when editing
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select sport" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="swim">Swimming</SelectItem>
-                <SelectItem value="bike">Cycling</SelectItem>
-                <SelectItem value="run">Running</SelectItem>
-              </SelectContent>
-            </Select>
+        <form onSubmit={save} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Sport</Label>
+              <Select value={sport} onValueChange={(v) => setSport(v as Sport)} disabled={!!threshold}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SPORTS.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="threshold-date">Date</Label>
+              <Input id="threshold-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </div>
           </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="value">{getValueLabel(formData.sport || 'swim')}</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="threshold-value">
+              {label.name} <span className="text-zinc-500">({label.unit})</span>
+            </Label>
             <Input
-              id="value"
-              value={formData.value}
-              onChange={(e) => handleChange('value', e.target.value)}
-              placeholder="Enter threshold value"
+              id="threshold-value"
+              inputMode={sport === "bike" ? "numeric" : "text"}
+              placeholder={label.placeholder}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
             />
           </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="date">Test Date</Label>
-            <Input
-              id="date"
-              type="date"
-              value={formData.date}
-              onChange={(e) => handleChange('date', e.target.value)}
-              max={new Date().toISOString().split('T')[0]} // Can't select future dates
-            />
+          <div className="space-y-1.5">
+            <Label htmlFor="threshold-notes">Notes</Label>
+            <Input id="threshold-notes" placeholder="e.g. 20 min test, indoor" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea
-              id="notes"
-              value={formData.notes}
-              onChange={(e) => handleChange('notes', e.target.value)}
-              placeholder="Add any notes about this test"
-              rows={3}
-            />
-          </div>
-          
-          <div className="flex justify-end space-x-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">
-              {mode === 'create' ? 'Create' : 'Update'}
-            </Button>
+            <Button type="submit">Save</Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
   )
-} 
+}
