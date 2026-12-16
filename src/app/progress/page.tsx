@@ -126,10 +126,10 @@ export default function ProgressPage() {
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-card px-3 py-3 sm:px-4">
-      <p className="text-xs text-zinc-500">{label}</p>
-      <p className="mt-1 text-xl font-semibold sm:text-2xl">{value}</p>
-      {note && <p className="mt-0.5 truncate text-xs text-zinc-500">{note}</p>}
+    <div className="border-t border-zinc-700 bg-zinc-950/60 px-3 py-4 sm:px-4">
+      <p className="font-mono text-xs text-zinc-400">{label}</p>
+      <p className="mt-2 text-3xl font-normal leading-none tracking-[-0.06em] tabular-nums sm:text-4xl">{value}</p>
+      {note && <p className="mt-2 truncate font-mono text-xs text-zinc-500">{note}</p>}
     </div>
   )
 }

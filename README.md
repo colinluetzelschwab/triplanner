@@ -27,6 +27,10 @@ and "Reset demo data" puts it back.
 
 ## Design decisions
 
+**Dark instrument.** The app pairs a near-black field with restrained panels, a soft grain,
+and legible technical labels. Points in the load graph come from the daily training series.
+Colour stays attached to workout intensity so zone meaning remains consistent.
+
 **Colour means intensity, nothing else.** Zones 1 to 6 have a fixed colour
 scale, used in the workout graphs, the editor and the zone tables. Sports are
 told apart by icon and label, and the progress charts are monochrome, so a blue

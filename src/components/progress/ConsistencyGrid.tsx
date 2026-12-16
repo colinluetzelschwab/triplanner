@@ -13,10 +13,10 @@ const GAP = 3
 
 /** Sequential, one hue: more hours, brighter cell. */
 const STEPS = [
-  { below: 0.75, fill: "#3f3f46", label: "Under 45m" },
-  { below: 1.5, fill: "#71717a", label: "45m to 1h 30m" },
-  { below: 2.5, fill: "#a1a1aa", label: "1h 30m to 2h 30m" },
-  { below: Infinity, fill: "#f4f4f5", label: "2h 30m or more" },
+  { below: 0.75, fill: "#145c43", label: "Under 45m" },
+  { below: 1.5, fill: "#168a5b", label: "45m to 1h 30m" },
+  { below: 2.5, fill: "#27c77d", label: "1h 30m to 2h 30m" },
+  { below: Infinity, fill: "#63ffad", label: "2h 30m or more" },
 ]
 const fillFor = (hours: number) => (hours <= 0 ? INK.grid : STEPS.find((s) => hours < s.below)!.fill)
 

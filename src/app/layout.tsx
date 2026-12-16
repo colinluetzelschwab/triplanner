@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next"
-import { Inter } from "next/font/google"
+import { Geist } from "next/font/google"
 import { Toaster } from "sonner"
 import { AppShell } from "@/components/shell/AppShell"
 import "./globals.css"
 
-const inter = Inter({ subsets: ["latin"], display: "swap" })
+const geist = Geist({ subsets: ["latin"], display: "swap" })
 
 export const metadata: Metadata = {
   title: { default: "TriPlan", template: "%s · TriPlan" },
@@ -19,7 +19,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className={inter.className}>
+      <body className={geist.className}>
         <AppShell>{children}</AppShell>
         <Toaster theme="dark" position="bottom-center" offset={88} />
       </body>

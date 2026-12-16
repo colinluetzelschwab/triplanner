@@ -13,13 +13,13 @@ export const ZONE_NAMES: Record<Sport, Record<ZoneKey, string>> = {
  * Colour is reserved for intensity. Sports are told apart by icon and label,
  * so a zone colour always means the same thing wherever it appears.
  */
-export const ZONE_STYLE: Record<ZoneKey, { bar: string }> = {
-  z1: { bar: 'bg-zinc-400' },
-  z2: { bar: 'bg-sky-400' },
-  z3: { bar: 'bg-emerald-400' },
-  z4: { bar: 'bg-yellow-300' },
-  z5: { bar: 'bg-rose-500' },
-  z6: { bar: 'bg-violet-400' },
+export const ZONE_STYLE: Record<ZoneKey, { color: string }> = {
+  z1: { color: '#4dffab' },
+  z2: { color: '#35dcff' },
+  z3: { color: '#5682ff' },
+  z4: { color: '#ae72ff' },
+  z5: { color: '#ff59d6' },
+  z6: { color: '#ff5067' },
 }
 
 export function zoneStyle(zone: string) {

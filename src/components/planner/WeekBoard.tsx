@@ -90,7 +90,7 @@ function DoneActivity({ activity }: { activity: Activity }) {
   const Icon = sportIcon(activity.sport)
   return (
     <div className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-zinc-400" title={`Done: ${activity.title}`}>
-      <Check className="h-3 w-3 shrink-0 text-emerald-400" />
+      <Check className="h-3 w-3 shrink-0 text-zinc-200" />
       <Icon className="h-3 w-3 shrink-0" />
       <span className="truncate">{activity.title}</span>
       <span className="ml-auto shrink-0 tabular-nums">{formatDurationFromSeconds(activity.duration, 1)}</span>

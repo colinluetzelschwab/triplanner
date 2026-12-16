@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* One dark theme. Neutral chrome; colour is kept for training zones. */
+/* Nocturnal training instrument. Zone colour stays reserved for workout intensity. */
 @layer base {
   :root {
     --background: 240 6% 4%;
@@ -16,15 +16,15 @@
     --secondary: 240 4% 14%;
     --secondary-foreground: 0 0% 96%;
     --muted: 240 4% 14%;
-    --muted-foreground: 240 5% 62%;
+    --muted-foreground: 240 5% 68%;
     --accent: 240 4% 14%;
     --accent-foreground: 0 0% 96%;
     --destructive: 350 70% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 15%;
-    --input: 240 4% 18%;
-    --ring: 240 5% 65%;
-    --radius: 0.5rem;
+    --border: 240 4% 17%;
+    --input: 240 4% 21%;
+    --ring: 240 5% 68%;
+    --radius: 0.25rem;
     color-scheme: dark;
   }
 
@@ -38,6 +38,18 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    background-image:
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse 52% 38% at 82% 4%, rgb(255 255 255 / 8%), transparent 72%),
+      linear-gradient(180deg, rgb(255 255 255 / 1.5%), transparent 50%);
+    background-repeat: repeat, no-repeat, no-repeat;
+    background-size: 180px 180px, auto, auto;
+    background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    color: hsl(var(--primary-foreground));
+    background: hsl(var(--primary));
   }
 }

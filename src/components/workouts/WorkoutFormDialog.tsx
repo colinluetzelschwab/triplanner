@@ -430,7 +430,7 @@ function ZoneSelect({ sport, value, onChange }: { sport: Sport; value: string; o
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger>
         <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-sm", zoneStyle(value).bar)} />
+          <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: zoneStyle(value).color }} />
           <span className="truncate">
             <SelectValue />
           </span>

@@ -62,7 +62,7 @@ export function WorkoutDetailsDialog({ workout, open, onOpenChange, actions }: W
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
               {zones.map((z) => (
                 <li key={z.zone} className="flex items-center gap-1.5">
-                  <span className={cn("h-2 w-2 rounded-sm", zoneStyle(z.zone).bar)} />
+                  <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: zoneStyle(z.zone).color }} />
                   {z.zone.toUpperCase()} {zoneName(workout.type, z.zone)}
                   <span className="tabular-nums text-zinc-500">{Math.round(z.share * 100)}%</span>
                 </li>
@@ -110,7 +110,7 @@ function BlockSummary({ block }: { block: Block }) {
             key={interval.id}
             className="flex items-start gap-3 rounded-md bg-zinc-900 px-3 py-2 text-sm"
           >
-            <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-sm", zoneStyle(interval.intensity.value).bar)} />
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: zoneStyle(interval.intensity.value).color }} />
             <span className="flex-1">
               {describe(interval)}
               {interval.notes && <span className="text-zinc-400"> · {interval.notes}</span>}

@@ -30,7 +30,7 @@ export function WorkoutIntensityGraph({ blocks, variant = "bar", className }: Wo
     return (
       <div className={cn("flex h-1.5 gap-px overflow-hidden rounded-full", className)} aria-hidden>
         {zones.map((z) => (
-          <div key={z.zone} className={zoneStyle(z.zone).bar} style={{ width: `${z.share * 100}%` }} />
+          <div key={z.zone} style={{ width: `${z.share * 100}%`, backgroundColor: zoneStyle(z.zone).color }} />
         ))}
       </div>
     )
@@ -45,13 +45,8 @@ export function WorkoutIntensityGraph({ blocks, variant = "bar", className }: Wo
       {segments.map((s, i) => (
         <div
           key={i}
-          className={cn(
-            "rounded-t-[2px]",
-            zoneStyle(s.zone).bar,
-            ZONE_HEIGHT[s.zone] ?? "h-1/6",
-            s.recovery && "opacity-60",
-          )}
-          style={{ width: `${(s.seconds / total) * 100}%`, minWidth: 2 }}
+          className={cn("rounded-t-[2px]", ZONE_HEIGHT[s.zone] ?? "h-1/6", s.recovery && "opacity-60")}
+          style={{ width: `${(s.seconds / total) * 100}%`, minWidth: 2, backgroundColor: zoneStyle(s.zone).color }}
         />
       ))}
     </div>

@@ -82,9 +82,17 @@ export function LoadChart({ points }: { points: LoadPoint[] }) {
             </text>
           ))}
 
-          <path d={area} fill={INK.primary} opacity={0.06} />
+          <path d={area} fill={INK.primary} opacity={0.1} />
           <path d={line("fatigue")} fill="none" stroke={INK.secondary} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           <path d={line("fitness")} fill="none" stroke={INK.primary} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <g aria-hidden="true">
+            {points.map((point, i) => (
+              <circle key={`fatigue-${point.day}`} cx={x(i)} cy={y(point.fatigue)} r={1.25} fill={INK.secondary} />
+            ))}
+            {points.map((point, i) => (
+              <circle key={`fitness-${point.day}`} cx={x(i)} cy={y(point.fitness)} r={1.45} fill={INK.primary} />
+            ))}
+          </g>
 
           {endGap >= 14 && M.right > 12 &&
             (["fitness", "fatigue"] as const).map((key) => (

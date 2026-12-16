@@ -17,13 +17,13 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, width] as const
 }
 
-/** Chart colours. Monochrome on purpose: hue is reserved for intensity zones. */
+/** High contrast series colours for the dark training charts. */
 export const INK = {
-  primary: "#f4f4f5", // zinc-100
-  secondary: "#71717a", // zinc-500
-  muted: "#52525b", // zinc-600
-  grid: "#27272a", // zinc-800
-  label: "#a1a1aa", // zinc-400
+  primary: "#35dcff",
+  secondary: "#ff59d6",
+  muted: "#52525b",
+  grid: "#27272a",
+  label: "#a1a1aa",
   surface: "hsl(var(--card))",
 }
 
@@ -41,7 +41,7 @@ export function ChartCard({
   className?: string
 }) {
   return (
-    <section className={cn("min-w-0 rounded-lg border border-zinc-800 bg-card p-4 sm:p-5", className)}>
+    <section className={cn("min-w-0 border border-zinc-800/80 bg-card px-4 py-5 sm:px-5 sm:py-6", className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
           <h2 className="text-sm font-medium text-zinc-200">{title}</h2>
