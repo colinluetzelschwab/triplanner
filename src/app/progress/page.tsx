@@ -36,6 +36,9 @@ export default function ProgressPage() {
   )
 
   const seconds = inRange.reduce((t, a) => t + a.duration, 0)
+  // Same definition as the average line on the weekly chart: finished weeks only.
+  const finished = weeks.slice(0, -1)
+  const weeklyAverage = finished.reduce((t, w) => t + w.total, 0) / Math.max(1, finished.length)
   const first = load[0]
   const last = load[load.length - 1]
 
@@ -54,7 +57,7 @@ export default function ProgressPage() {
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Training time" value={formatDurationFromSeconds(seconds, 60).replace(" 00m", "")} note={`${(seconds / 3600 / Math.max(1, weeks.length)).toFixed(1)}h a week`} />
+            <Stat label="Training time" value={formatDurationFromSeconds(seconds, 60).replace(" 00m", "")} note={`${weeklyAverage.toFixed(1)}h a week`} />
             <Stat label="Sessions" value={inRange.length} note={`${weeks.length} weeks`} />
             <Stat
               label="Fitness"

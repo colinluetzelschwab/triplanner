@@ -6,13 +6,15 @@ import { LoadPoint, linear, niceTicks } from "@/lib/progress"
 import { INK, Tooltip, TooltipRow, useWidth } from "./chart"
 
 const HEIGHT = 220
-const M = { top: 12, right: 76, bottom: 26, left: 32 }
+const BASE = { top: 12, right: 76, bottom: 26, left: 32 }
 
 /** Fitness and fatigue over the range, one shared axis. */
 export function LoadChart({ points }: { points: LoadPoint[] }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
+  // Narrow screens drop the end labels and their margin; the legend names both lines.
+  const M = width < 520 ? { ...BASE, right: 12 } : BASE
   const n = points.length
   const max = Math.max(10, ...points.map((p) => Math.max(p.fitness, p.fatigue)))
   const ticks = niceTicks(0, max * 1.05, 4)
@@ -84,7 +86,7 @@ export function LoadChart({ points }: { points: LoadPoint[] }) {
           <path d={line("fatigue")} fill="none" stroke={INK.secondary} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           <path d={line("fitness")} fill="none" stroke={INK.primary} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
 
-          {endGap >= 14 &&
+          {endGap >= 14 && M.right > 12 &&
             (["fitness", "fatigue"] as const).map((key) => (
               <text key={key} x={width - M.right + 10} y={y(last[key])} dy="0.32em" fontSize={11} fill={INK.label}>
                 {key === "fitness" ? "Fitness" : "Fatigue"}{" "}

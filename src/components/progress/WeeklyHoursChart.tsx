@@ -9,7 +9,7 @@ import { ActivitySport } from "@/lib/types"
 import { INK, Tooltip, TooltipRow, barPath, useWidth } from "./chart"
 
 const HEIGHT = 200
-const M = { top: 12, right: 76, bottom: 26, left: 32 }
+const BASE = { top: 12, right: 76, bottom: 26, left: 32 }
 const ORDER: ActivitySport[] = ["swim", "bike", "run", "other"]
 
 /** One column per week. The current week is drawn muted since it isn't over. */
@@ -17,6 +17,9 @@ export function WeeklyHoursChart({ weeks }: { weeks: WeekVolume[] }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
+  // On narrow screens the average label moves inside the plot.
+  const narrow = width < 520
+  const M = narrow ? { ...BASE, right: 12 } : BASE
   const n = weeks.length
   const done = weeks.slice(0, -1)
   const average = done.length ? done.reduce((t, w) => t + w.total, 0) / done.length : 0
@@ -88,7 +91,17 @@ export function WeeklyHoursChart({ weeks }: { weeks: WeekVolume[] }) {
                 strokeWidth={1.5}
                 strokeDasharray="6 4"
               />
-              <text x={width - M.right + 10} y={y(average)} dy="0.32em" fontSize={11} fill={INK.label}>
+              <text
+                x={narrow ? width - M.right : width - M.right + 10}
+                y={narrow ? y(average) - 6 : y(average)}
+                dy={narrow ? 0 : "0.32em"}
+                textAnchor={narrow ? "end" : "start"}
+                fontSize={11}
+                fill={INK.label}
+                stroke={narrow ? INK.surface : "none"}
+                strokeWidth={4}
+                paintOrder="stroke"
+              >
                 Avg <tspan fill={INK.primary}>{average.toFixed(1)}h</tspan>
               </text>
             </g>
